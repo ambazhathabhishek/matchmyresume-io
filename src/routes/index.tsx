@@ -36,7 +36,17 @@ function Index() {
   const ready = resume.trim().length >= 20 && job.trim().length >= 20;
 
   async function onAnalyse() {
-    if (!ready || loading) return;
+    if (loading) return;
+    if (resume.trim().length < 20 || job.trim().length < 20) {
+      toast.error(
+        resume.trim().length < 20 && job.trim().length < 20
+          ? "Please paste both your resume and the job description."
+          : resume.trim().length < 20
+            ? "Please paste your resume text before analysing."
+            : "Please paste the job description before analysing.",
+      );
+      return;
+    }
     setLoading(true);
     try {
       const result = await analyse({ data: { resume, job } });
@@ -96,7 +106,7 @@ function Index() {
         </div>
 
         <div className="mt-6 flex items-center gap-4">
-          <Button size="lg" disabled={!ready || loading} onClick={onAnalyse}>
+          <Button size="lg" disabled={loading} onClick={onAnalyse}>
             {loading ? (
               <>
                 <Loader2 className="h-4 w-4 animate-spin" /> Analysing…
