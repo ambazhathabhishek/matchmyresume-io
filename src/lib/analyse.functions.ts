@@ -52,7 +52,7 @@ export const analyseResume = createServerFn({ method: "POST" })
       const message = err instanceof Error ? err.message : String(err);
       if (message.includes("429")) throw new Error("RATE_LIMIT");
       if (message.includes("402")) throw new Error("NO_CREDITS");
-      throw new Error("DEBUG: " + message);
+      throw new Error("Analysis failed. Please try again.");
     }
 
     return AnalysisSchema.parse(extractJson(text));
