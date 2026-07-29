@@ -106,7 +106,7 @@ function Index() {
         </div>
 
         <div className="mt-6 flex items-center gap-4">
-          <Button size="lg" disabled={!ready || loading} onClick={onAnalyse}>
+          <Button size="lg" disabled={loading} onClick={onAnalyse}>
             {loading ? (
               <>
                 <Loader2 className="h-4 w-4 animate-spin" /> Analysing…
