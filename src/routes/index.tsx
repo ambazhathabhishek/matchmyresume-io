@@ -109,9 +109,14 @@ function Index() {
           </Button>
           {!ready && (
             <span className="text-xs text-muted-foreground">
-              Add both a resume and a job description to run the analysis.
+              {resume.trim().length < 20 && job.trim().length < 20
+                ? "Paste at least 20 characters into both boxes to run the analysis."
+                : resume.trim().length < 20
+                  ? "Add your resume text (at least 20 characters) to run the analysis."
+                  : "Add the job description (at least 20 characters) to run the analysis."}
             </span>
           )}
+
         </div>
       </main>
     </div>
