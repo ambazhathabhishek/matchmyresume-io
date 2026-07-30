@@ -1,11 +1,14 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { useState } from "react";
-import { ArrowRight, FileText, Loader2, Briefcase } from "lucide-react";
+import { useRef, useState } from "react";
+import { ArrowRight, FileText, Loader2, Briefcase, Upload, Image as ImageIcon, Type } from "lucide-react";
 import { analyseResume } from "@/lib/analyse.functions";
+import { extractFileText } from "@/lib/extract.functions";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { toast } from "sonner";
+import { cn } from "@/lib/utils";
+
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -133,6 +136,18 @@ function Index() {
   );
 }
 
+const DOC_ACCEPT = ".pdf,.doc,.docx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+const IMG_ACCEPT = ".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp";
+
+function fileToDataUrl(file: File) {
+  return new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result));
+    reader.onerror = () => reject(new Error("READ_FAILED"));
+    reader.readAsDataURL(file);
+  });
+}
+
 function PasteCard({
   icon,
   label,
@@ -148,6 +163,59 @@ function PasteCard({
   onChange: (v: string) => void;
   placeholder: string;
 }) {
+  const extract = useServerFn(extractFileText);
+  const [mode, setMode] = useState<"paste" | "document" | "image">("paste");
+  const [busy, setBusy] = useState(false);
+  const [fileName, setFileName] = useState<string | null>(null);
+  const docRef = useRef<HTMLInputElement>(null);
+  const imgRef = useRef<HTMLInputElement>(null);
+
+  async function handleFile(file: File, kind: "document" | "image") {
+    setBusy(true);
+    setFileName(file.name);
+    try {
+      let text = "";
+      if (/\.docx$/i.test(file.name)) {
+        const mammoth = await import("mammoth/mammoth.browser");
+        const buffer = await file.arrayBuffer();
+        text = (await mammoth.extractRawText({ arrayBuffer: buffer })).value.trim();
+        if (text.length < 10) throw new Error("EXTRACTION_FAILED");
+      } else {
+        const dataUrl = await fileToDataUrl(file);
+        const res = await extract({
+          data: {
+            filename: file.name,
+            mimeType: file.type || "application/octet-stream",
+            dataUrl,
+            kind: kind === "image" ? "image" : "document",
+          },
+        });
+        text = res.text;
+      }
+      onChange(text);
+      setMode("paste");
+      toast.success(`Extracted text from ${file.name} — review it before analysing.`);
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "";
+      setFileName(null);
+      toast.error(
+        message.includes("RATE_LIMIT")
+          ? "Too many requests right now — try again in a minute."
+          : message.includes("NO_CREDITS")
+            ? "AI credits exhausted. Add credits in your workspace to continue."
+            : `Couldn't read text from ${file.name}. Try another file or paste the text manually.`,
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const tabs = [
+    { id: "paste" as const, label: "Paste Text", icon: <Type className="h-3.5 w-3.5" /> },
+    { id: "document" as const, label: "Upload Document", icon: <Upload className="h-3.5 w-3.5" /> },
+    { id: "image" as const, label: "Upload Image", icon: <ImageIcon className="h-3.5 w-3.5" /> },
+  ];
+
   return (
     <div className="rounded-lg border border-border bg-card shadow-card">
       <div className="flex items-center justify-between border-b border-border px-4 py-3">
@@ -157,15 +225,91 @@ function PasteCard({
         </div>
         <span className="text-xs text-muted-foreground">{hint}</span>
       </div>
-      <Textarea
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        placeholder={placeholder}
-        className="min-h-[340px] resize-y rounded-none border-0 bg-transparent px-4 py-4 text-sm leading-relaxed shadow-none focus-visible:ring-0"
+
+      <div className="flex gap-1 border-b border-border px-3 py-2">
+        {tabs.map((t) => (
+          <button
+            key={t.id}
+            type="button"
+            onClick={() => {
+              setMode(t.id);
+              if (t.id === "document") docRef.current?.click();
+              if (t.id === "image") imgRef.current?.click();
+            }}
+            className={cn(
+              "flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors",
+              mode === t.id
+                ? "bg-primary/10 text-primary"
+                : "text-muted-foreground hover:bg-muted hover:text-foreground",
+            )}
+          >
+            {t.icon}
+            {t.label}
+          </button>
+        ))}
+      </div>
+
+      <input
+        ref={docRef}
+        type="file"
+        accept={DOC_ACCEPT}
+        className="hidden"
+        onChange={(e) => {
+          const f = e.target.files?.[0];
+          e.target.value = "";
+          if (f) void handleFile(f, "document");
+        }}
       />
-      <div className="border-t border-border px-4 py-2 text-right text-[11px] text-muted-foreground">
-        {value.trim().length} characters
+      <input
+        ref={imgRef}
+        type="file"
+        accept={IMG_ACCEPT}
+        className="hidden"
+        onChange={(e) => {
+          const f = e.target.files?.[0];
+          e.target.value = "";
+          if (f) void handleFile(f, "image");
+        }}
+      />
+
+      {mode === "paste" ? (
+        <Textarea
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          placeholder={placeholder}
+          className="min-h-[340px] resize-y rounded-none border-0 bg-transparent px-4 py-4 text-sm leading-relaxed shadow-none focus-visible:ring-0"
+        />
+      ) : (
+        <button
+          type="button"
+          disabled={busy}
+          onClick={() => (mode === "document" ? docRef : imgRef).current?.click()}
+          className="flex min-h-[340px] w-full flex-col items-center justify-center gap-2 px-6 text-center"
+        >
+          {busy ? (
+            <>
+              <Loader2 className="h-5 w-5 animate-spin text-primary" />
+              <span className="text-sm text-muted-foreground">Extracting text…</span>
+            </>
+          ) : (
+            <>
+              <Upload className="h-5 w-5 text-muted-foreground" />
+              <span className="text-sm font-medium text-foreground">
+                {mode === "document" ? "Choose a PDF, DOC or DOCX" : "Choose a PNG, JPG or WEBP"}
+              </span>
+              <span className="text-xs text-muted-foreground">
+                We extract the text so you can review and edit it before analysing.
+              </span>
+            </>
+          )}
+        </button>
+      )}
+
+      <div className="flex items-center justify-between border-t border-border px-4 py-2 text-[11px] text-muted-foreground">
+        <span className="truncate">{fileName ?? ""}</span>
+        <span>{value.trim().length} characters</span>
       </div>
     </div>
   );
+
 }
