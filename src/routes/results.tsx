@@ -91,22 +91,22 @@ function Results() {
 
         <Section title="Skills comparison">
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
+            <table className="w-full min-w-[560px] text-left text-sm">
               <thead>
                 <tr className="border-b border-border text-xs uppercase tracking-wider text-muted-foreground">
-                  <th className="px-6 py-3 font-medium">Skill</th>
-                  <th className="px-6 py-3 font-medium">Job requires</th>
-                  <th className="px-6 py-3 font-medium">Your resume</th>
-                  <th className="px-6 py-3 font-medium">Status</th>
+                  <th className="px-4 py-3 font-medium sm:px-6">Skill</th>
+                  <th className="px-4 py-3 font-medium sm:px-6">Job requires</th>
+                  <th className="px-4 py-3 font-medium sm:px-6">Your resume</th>
+                  <th className="px-4 py-3 font-medium sm:px-6">Status</th>
                 </tr>
               </thead>
               <tbody>
                 {data.skills.map((s, i) => (
                   <tr key={i} className="border-b border-border last:border-0">
-                    <td className="px-6 py-4 font-medium text-foreground">{s.skill}</td>
-                    <td className="px-6 py-4 text-muted-foreground">{s.requiredLevel}</td>
-                    <td className="px-6 py-4 text-muted-foreground">{s.resumeEvidence}</td>
-                    <td className="px-6 py-4">
+                    <td className="px-4 py-4 sm:px-6 font-medium text-foreground">{s.skill}</td>
+                    <td className="px-4 py-4 sm:px-6 text-muted-foreground">{s.requiredLevel}</td>
+                    <td className="px-4 py-4 sm:px-6 text-muted-foreground">{s.resumeEvidence}</td>
+                    <td className="px-4 py-4 sm:px-6">
                       <StatusChip status={s.status} />
                     </td>
                   </tr>
@@ -117,7 +117,7 @@ function Results() {
         </Section>
 
         <Section title="Missing keywords">
-          <div className="flex flex-wrap gap-2 px-6 pb-6">
+          <div className="flex flex-wrap gap-2 px-4 pb-5 sm:px-6 sm:pb-6">
             {data.missingKeywords.map((k) => (
               <span
                 key={k}
@@ -132,7 +132,7 @@ function Results() {
         <Section title="Bullet rewrites">
           <div className="divide-y divide-border">
             {data.bulletRewrites.map((b, i) => (
-              <div key={i} className="grid gap-4 px-6 py-6 md:grid-cols-2">
+              <div key={i} className="grid gap-4 px-4 py-5 sm:px-6 sm:py-6 md:grid-cols-2">
                 <div>
                   <p className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
                     Before
@@ -154,7 +154,7 @@ function Results() {
         </Section>
 
         <Section title="Cover letter" action={<CopyButton text={data.coverLetter} />}>
-          <p className="whitespace-pre-wrap px-6 pb-6 text-sm leading-7 text-foreground">
+          <p className="whitespace-pre-wrap px-4 pb-5 sm:px-6 sm:pb-6 text-sm leading-7 text-foreground">
             {data.coverLetter}
           </p>
         </Section>
@@ -175,7 +175,7 @@ function Section({
   return (
     <section className="overflow-hidden rounded-lg border border-border bg-card shadow-card">
       {title && (
-        <div className="flex items-center justify-between border-b border-border px-6 py-4">
+        <div className="flex items-center justify-between border-b border-border px-4 py-4 sm:px-6">
           <h2 className="text-sm font-semibold tracking-tight text-foreground">{title}</h2>
           {action}
         </div>
