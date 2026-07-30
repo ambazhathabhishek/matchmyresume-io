@@ -1,11 +1,14 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { useState } from "react";
-import { ArrowRight, FileText, Loader2, Briefcase } from "lucide-react";
+import { useRef, useState } from "react";
+import { ArrowRight, FileText, Loader2, Briefcase, Upload, Image as ImageIcon, Type } from "lucide-react";
 import { analyseResume } from "@/lib/analyse.functions";
+import { extractFileText } from "@/lib/extract.functions";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { toast } from "sonner";
+import { cn } from "@/lib/utils";
+
 
 export const Route = createFileRoute("/")({
   head: () => ({
