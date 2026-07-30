@@ -213,9 +213,9 @@ function PasteCard({
   }
 
   const tabs = [
-    { id: "paste" as const, label: "Paste Text", icon: <Type className="h-3.5 w-3.5" /> },
-    { id: "document" as const, label: "Upload Document", icon: <Upload className="h-3.5 w-3.5" /> },
-    { id: "image" as const, label: "Upload Image", icon: <ImageIcon className="h-3.5 w-3.5" /> },
+    { id: "paste" as const, label: "Paste Text", short: "Paste", icon: <Type className="h-3.5 w-3.5" /> },
+    { id: "document" as const, label: "Upload Document", short: "Document", icon: <Upload className="h-3.5 w-3.5" /> },
+    { id: "image" as const, label: "Upload Image", short: "Image", icon: <ImageIcon className="h-3.5 w-3.5" /> },
   ];
 
   return (
