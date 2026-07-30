@@ -60,7 +60,7 @@ function Results() {
   return (
     <div className="min-h-screen bg-surface-subtle pb-20">
       <header className="border-b border-border bg-background">
-        <div className="mx-auto flex max-w-6xl items-center justify-between px-6 py-4">
+        <div className="mx-auto grid max-w-6xl grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-4 py-4 sm:px-6">
           <span className="text-[15px] font-semibold tracking-tight text-foreground">
             Match<span className="text-primary">My</span>Resume
           </span>
@@ -73,15 +73,15 @@ function Results() {
         </div>
       </header>
 
-      <main className="mx-auto max-w-6xl space-y-8 px-6 py-10">
+      <main className="mx-auto max-w-6xl space-y-6 px-4 py-8 sm:space-y-8 sm:px-6 sm:py-10">
         <Section>
-          <div className="flex flex-col items-center gap-8 p-8 md:flex-row md:items-center md:gap-12">
+          <div className="flex flex-col items-center gap-6 p-5 text-center sm:p-8 md:flex-row md:items-center md:gap-12 md:text-left">
             <Dial score={Math.round(data.matchScore)} />
-            <div className="max-w-xl">
+            <div className="min-w-0 max-w-xl">
               <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
                 Verdict
               </p>
-              <h1 className="mt-1 text-2xl font-semibold tracking-tight text-foreground">
+              <h1 className="mt-1 text-xl font-semibold tracking-tight text-foreground sm:text-2xl">
                 {data.verdict}
               </h1>
               <p className="mt-3 text-sm leading-relaxed text-muted-foreground">{data.summary}</p>
@@ -91,22 +91,22 @@ function Results() {
 
         <Section title="Skills comparison">
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
+            <table className="w-full min-w-[560px] text-left text-sm">
               <thead>
                 <tr className="border-b border-border text-xs uppercase tracking-wider text-muted-foreground">
-                  <th className="px-6 py-3 font-medium">Skill</th>
-                  <th className="px-6 py-3 font-medium">Job requires</th>
-                  <th className="px-6 py-3 font-medium">Your resume</th>
-                  <th className="px-6 py-3 font-medium">Status</th>
+                  <th className="px-4 py-3 font-medium sm:px-6">Skill</th>
+                  <th className="px-4 py-3 font-medium sm:px-6">Job requires</th>
+                  <th className="px-4 py-3 font-medium sm:px-6">Your resume</th>
+                  <th className="px-4 py-3 font-medium sm:px-6">Status</th>
                 </tr>
               </thead>
               <tbody>
                 {data.skills.map((s, i) => (
                   <tr key={i} className="border-b border-border last:border-0">
-                    <td className="px-6 py-4 font-medium text-foreground">{s.skill}</td>
-                    <td className="px-6 py-4 text-muted-foreground">{s.requiredLevel}</td>
-                    <td className="px-6 py-4 text-muted-foreground">{s.resumeEvidence}</td>
-                    <td className="px-6 py-4">
+                    <td className="px-4 py-4 sm:px-6 font-medium text-foreground">{s.skill}</td>
+                    <td className="px-4 py-4 sm:px-6 text-muted-foreground">{s.requiredLevel}</td>
+                    <td className="px-4 py-4 sm:px-6 text-muted-foreground">{s.resumeEvidence}</td>
+                    <td className="px-4 py-4 sm:px-6">
                       <StatusChip status={s.status} />
                     </td>
                   </tr>
@@ -117,7 +117,7 @@ function Results() {
         </Section>
 
         <Section title="Missing keywords">
-          <div className="flex flex-wrap gap-2 px-6 pb-6">
+          <div className="flex flex-wrap gap-2 px-4 pb-5 sm:px-6 sm:pb-6">
             {data.missingKeywords.map((k) => (
               <span
                 key={k}
@@ -132,7 +132,7 @@ function Results() {
         <Section title="Bullet rewrites">
           <div className="divide-y divide-border">
             {data.bulletRewrites.map((b, i) => (
-              <div key={i} className="grid gap-4 px-6 py-6 md:grid-cols-2">
+              <div key={i} className="grid gap-4 px-4 py-5 sm:px-6 sm:py-6 md:grid-cols-2">
                 <div>
                   <p className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
                     Before
@@ -154,7 +154,7 @@ function Results() {
         </Section>
 
         <Section title="Cover letter" action={<CopyButton text={data.coverLetter} />}>
-          <p className="whitespace-pre-wrap px-6 pb-6 text-sm leading-7 text-foreground">
+          <p className="whitespace-pre-wrap px-4 pb-5 sm:px-6 sm:pb-6 text-sm leading-7 text-foreground">
             {data.coverLetter}
           </p>
         </Section>
@@ -175,7 +175,7 @@ function Section({
   return (
     <section className="overflow-hidden rounded-lg border border-border bg-card shadow-card">
       {title && (
-        <div className="flex items-center justify-between border-b border-border px-6 py-4">
+        <div className="flex items-center justify-between border-b border-border px-4 py-4 sm:px-6">
           <h2 className="text-sm font-semibold tracking-tight text-foreground">{title}</h2>
           {action}
         </div>
@@ -209,7 +209,7 @@ function Dial({ score }: { score: number }) {
   }, [score, c]);
 
   return (
-    <div className="relative h-[180px] w-[180px] shrink-0">
+    <div className="relative h-[150px] w-[150px] shrink-0 sm:h-[180px] sm:w-[180px]">
       <svg viewBox="0 0 160 160" className="h-full w-full -rotate-90">
         <circle cx="80" cy="80" r={r} fill="none" stroke="var(--border)" strokeWidth="12" />
         <circle
@@ -226,7 +226,7 @@ function Dial({ score }: { score: number }) {
         />
       </svg>
       <div className="absolute inset-0 flex flex-col items-center justify-center">
-        <span className="text-5xl font-semibold tracking-tight text-foreground tabular-nums">
+        <span className="text-4xl font-semibold sm:text-5xl tracking-tight text-foreground tabular-nums">
           {score}
         </span>
         <span className="mt-1 text-[11px] uppercase tracking-wider text-muted-foreground">

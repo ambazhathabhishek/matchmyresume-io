@@ -72,24 +72,26 @@ function Index() {
   return (
     <div className="min-h-screen bg-surface-subtle">
       <header className="border-b border-border bg-background">
-        <div className="mx-auto flex max-w-6xl items-center justify-between px-6 py-4">
-          <span className="text-[15px] font-semibold tracking-tight text-foreground">
+        <div className="mx-auto grid max-w-6xl grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-4 py-4 sm:px-6">
+          <span className="truncate text-[15px] font-semibold tracking-tight text-foreground">
             Match<span className="text-primary">My</span>Resume
           </span>
-          <span className="text-xs text-muted-foreground">Resume ↔ job description analysis</span>
+          <span className="hidden shrink-0 text-xs text-muted-foreground sm:inline">
+            Resume ↔ job description analysis
+          </span>
         </div>
       </header>
 
-      <main className="mx-auto max-w-6xl px-6 py-14">
-        <h1 className="max-w-2xl text-4xl font-semibold tracking-tight text-foreground">
+      <main className="mx-auto max-w-6xl px-4 py-10 sm:px-6 sm:py-14">
+        <h1 className="max-w-2xl text-2xl font-semibold tracking-tight text-foreground sm:text-3xl lg:text-4xl">
           See how your resume scores against the job — before a recruiter does.
         </h1>
-        <p className="mt-3 max-w-xl text-[15px] leading-relaxed text-muted-foreground">
+        <p className="mt-3 max-w-xl text-sm leading-relaxed text-muted-foreground sm:text-[15px]">
           Paste both sides. You get a match score, a skills gap table, missing keywords, rewritten
           bullets and a tailored cover letter.
         </p>
 
-        <div className="mt-10 grid gap-5 md:grid-cols-2">
+        <div className="mt-8 grid gap-5 sm:mt-10 md:grid-cols-2">
           <PasteCard
             icon={<FileText className="h-4 w-4" />}
             label="Resume"
@@ -108,8 +110,8 @@ function Index() {
           />
         </div>
 
-        <div className="mt-6 flex items-center gap-4">
-          <Button size="lg" disabled={loading} onClick={onAnalyse}>
+        <div className="mt-6 flex flex-col items-start gap-3 sm:flex-row sm:items-center sm:gap-4">
+          <Button size="lg" className="w-full sm:w-auto" disabled={loading} onClick={onAnalyse}>
             {loading ? (
               <>
                 <Loader2 className="h-4 w-4 animate-spin" /> Analysing…
@@ -211,22 +213,22 @@ function PasteCard({
   }
 
   const tabs = [
-    { id: "paste" as const, label: "Paste Text", icon: <Type className="h-3.5 w-3.5" /> },
-    { id: "document" as const, label: "Upload Document", icon: <Upload className="h-3.5 w-3.5" /> },
-    { id: "image" as const, label: "Upload Image", icon: <ImageIcon className="h-3.5 w-3.5" /> },
+    { id: "paste" as const, label: "Paste Text", short: "Paste", icon: <Type className="h-3.5 w-3.5" /> },
+    { id: "document" as const, label: "Upload Document", short: "Document", icon: <Upload className="h-3.5 w-3.5" /> },
+    { id: "image" as const, label: "Upload Image", short: "Image", icon: <ImageIcon className="h-3.5 w-3.5" /> },
   ];
 
   return (
     <div className="rounded-lg border border-border bg-card shadow-card">
-      <div className="flex items-center justify-between border-b border-border px-4 py-3">
-        <div className="flex items-center gap-2 text-sm font-medium text-foreground">
-          {icon}
-          {label}
+      <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 border-b border-border px-4 py-3">
+        <div className="flex min-w-0 items-center gap-2 text-sm font-medium text-foreground">
+          <span className="shrink-0">{icon}</span>
+          <span className="truncate">{label}</span>
         </div>
-        <span className="text-xs text-muted-foreground">{hint}</span>
+        <span className="hidden shrink-0 text-xs text-muted-foreground sm:inline">{hint}</span>
       </div>
 
-      <div className="flex gap-1 border-b border-border px-3 py-2">
+      <div className="flex flex-wrap gap-1 border-b border-border px-3 py-2">
         {tabs.map((t) => (
           <button
             key={t.id}
@@ -237,15 +239,17 @@ function PasteCard({
               if (t.id === "image") imgRef.current?.click();
             }}
             className={cn(
-              "flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors",
+              "flex shrink-0 items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors",
               mode === t.id
                 ? "bg-primary/10 text-primary"
                 : "text-muted-foreground hover:bg-muted hover:text-foreground",
             )}
           >
             {t.icon}
-            {t.label}
+            <span className="sm:hidden">{t.short}</span>
+            <span className="hidden sm:inline">{t.label}</span>
           </button>
+
         ))}
       </div>
 
@@ -277,14 +281,14 @@ function PasteCard({
           value={value}
           onChange={(e) => onChange(e.target.value)}
           placeholder={placeholder}
-          className="min-h-[340px] resize-y rounded-none border-0 bg-transparent px-4 py-4 text-sm leading-relaxed shadow-none focus-visible:ring-0"
+          className="min-h-[220px] sm:min-h-[340px] resize-y rounded-none border-0 bg-transparent px-4 py-4 text-sm leading-relaxed shadow-none focus-visible:ring-0"
         />
       ) : (
         <button
           type="button"
           disabled={busy}
           onClick={() => (mode === "document" ? docRef : imgRef).current?.click()}
-          className="flex min-h-[340px] w-full flex-col items-center justify-center gap-2 px-6 text-center"
+          className="flex min-h-[220px] sm:min-h-[340px] w-full flex-col items-center justify-center gap-2 px-4 sm:px-6 text-center"
         >
           {busy ? (
             <>
