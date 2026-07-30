@@ -60,7 +60,7 @@ function Results() {
   return (
     <div className="min-h-screen bg-surface-subtle pb-20">
       <header className="border-b border-border bg-background">
-        <div className="mx-auto flex max-w-6xl items-center justify-between px-6 py-4">
+        <div className="mx-auto grid max-w-6xl grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-4 py-4 sm:px-6">
           <span className="text-[15px] font-semibold tracking-tight text-foreground">
             Match<span className="text-primary">My</span>Resume
           </span>
