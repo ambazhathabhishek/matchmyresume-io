@@ -281,14 +281,14 @@ function PasteCard({
           value={value}
           onChange={(e) => onChange(e.target.value)}
           placeholder={placeholder}
-          className="min-h-[340px] resize-y rounded-none border-0 bg-transparent px-4 py-4 text-sm leading-relaxed shadow-none focus-visible:ring-0"
+          className="min-h-[220px] sm:min-h-[340px] resize-y rounded-none border-0 bg-transparent px-4 py-4 text-sm leading-relaxed shadow-none focus-visible:ring-0"
         />
       ) : (
         <button
           type="button"
           disabled={busy}
           onClick={() => (mode === "document" ? docRef : imgRef).current?.click()}
-          className="flex min-h-[340px] w-full flex-col items-center justify-center gap-2 px-6 text-center"
+          className="flex min-h-[220px] sm:min-h-[340px] w-full flex-col items-center justify-center gap-2 px-4 sm:px-6 text-center"
         >
           {busy ? (
             <>
