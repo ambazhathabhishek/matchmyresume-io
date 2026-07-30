@@ -73,15 +73,15 @@ function Results() {
         </div>
       </header>
 
-      <main className="mx-auto max-w-6xl space-y-8 px-6 py-10">
+      <main className="mx-auto max-w-6xl space-y-6 px-4 py-8 sm:space-y-8 sm:px-6 sm:py-10">
         <Section>
-          <div className="flex flex-col items-center gap-8 p-8 md:flex-row md:items-center md:gap-12">
+          <div className="flex flex-col items-center gap-6 p-5 text-center sm:p-8 md:flex-row md:items-center md:gap-12 md:text-left">
             <Dial score={Math.round(data.matchScore)} />
-            <div className="max-w-xl">
+            <div className="min-w-0 max-w-xl">
               <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
                 Verdict
               </p>
-              <h1 className="mt-1 text-2xl font-semibold tracking-tight text-foreground">
+              <h1 className="mt-1 text-xl font-semibold tracking-tight text-foreground sm:text-2xl">
                 {data.verdict}
               </h1>
               <p className="mt-3 text-sm leading-relaxed text-muted-foreground">{data.summary}</p>
