@@ -110,8 +110,8 @@ function Index() {
           />
         </div>
 
-        <div className="mt-6 flex items-center gap-4">
-          <Button size="lg" disabled={loading} onClick={onAnalyse}>
+        <div className="mt-6 flex flex-col items-start gap-3 sm:flex-row sm:items-center sm:gap-4">
+          <Button size="lg" className="w-full sm:w-auto" disabled={loading} onClick={onAnalyse}>
             {loading ? (
               <>
                 <Loader2 className="h-4 w-4 animate-spin" /> Analysing…
