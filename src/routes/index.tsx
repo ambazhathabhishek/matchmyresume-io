@@ -220,15 +220,15 @@ function PasteCard({
 
   return (
     <div className="rounded-lg border border-border bg-card shadow-card">
-      <div className="flex items-center justify-between border-b border-border px-4 py-3">
-        <div className="flex items-center gap-2 text-sm font-medium text-foreground">
-          {icon}
-          {label}
+      <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 border-b border-border px-4 py-3">
+        <div className="flex min-w-0 items-center gap-2 text-sm font-medium text-foreground">
+          <span className="shrink-0">{icon}</span>
+          <span className="truncate">{label}</span>
         </div>
-        <span className="text-xs text-muted-foreground">{hint}</span>
+        <span className="hidden shrink-0 text-xs text-muted-foreground sm:inline">{hint}</span>
       </div>
 
-      <div className="flex gap-1 border-b border-border px-3 py-2">
+      <div className="flex flex-wrap gap-1 border-b border-border px-3 py-2">
         {tabs.map((t) => (
           <button
             key={t.id}
@@ -239,15 +239,17 @@ function PasteCard({
               if (t.id === "image") imgRef.current?.click();
             }}
             className={cn(
-              "flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors",
+              "flex shrink-0 items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors",
               mode === t.id
                 ? "bg-primary/10 text-primary"
                 : "text-muted-foreground hover:bg-muted hover:text-foreground",
             )}
           >
             {t.icon}
-            {t.label}
+            <span className="sm:hidden">{t.short}</span>
+            <span className="hidden sm:inline">{t.label}</span>
           </button>
+
         ))}
       </div>
 
