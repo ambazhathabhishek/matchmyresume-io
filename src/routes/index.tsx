@@ -72,24 +72,26 @@ function Index() {
   return (
     <div className="min-h-screen bg-surface-subtle">
       <header className="border-b border-border bg-background">
-        <div className="mx-auto flex max-w-6xl items-center justify-between px-6 py-4">
-          <span className="text-[15px] font-semibold tracking-tight text-foreground">
+        <div className="mx-auto grid max-w-6xl grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-4 py-4 sm:px-6">
+          <span className="truncate text-[15px] font-semibold tracking-tight text-foreground">
             Match<span className="text-primary">My</span>Resume
           </span>
-          <span className="text-xs text-muted-foreground">Resume ↔ job description analysis</span>
+          <span className="hidden shrink-0 text-xs text-muted-foreground sm:inline">
+            Resume ↔ job description analysis
+          </span>
         </div>
       </header>
 
-      <main className="mx-auto max-w-6xl px-6 py-14">
-        <h1 className="max-w-2xl text-4xl font-semibold tracking-tight text-foreground">
+      <main className="mx-auto max-w-6xl px-4 py-10 sm:px-6 sm:py-14">
+        <h1 className="max-w-2xl text-2xl font-semibold tracking-tight text-foreground sm:text-3xl lg:text-4xl">
           See how your resume scores against the job — before a recruiter does.
         </h1>
-        <p className="mt-3 max-w-xl text-[15px] leading-relaxed text-muted-foreground">
+        <p className="mt-3 max-w-xl text-sm leading-relaxed text-muted-foreground sm:text-[15px]">
           Paste both sides. You get a match score, a skills gap table, missing keywords, rewritten
           bullets and a tailored cover letter.
         </p>
 
-        <div className="mt-10 grid gap-5 md:grid-cols-2">
+        <div className="mt-8 grid gap-5 sm:mt-10 md:grid-cols-2">
           <PasteCard
             icon={<FileText className="h-4 w-4" />}
             label="Resume"
