@@ -209,7 +209,7 @@ function Dial({ score }: { score: number }) {
   }, [score, c]);
 
   return (
-    <div className="relative h-[180px] w-[180px] shrink-0">
+    <div className="relative h-[150px] w-[150px] shrink-0 sm:h-[180px] sm:w-[180px]">
       <svg viewBox="0 0 160 160" className="h-full w-full -rotate-90">
         <circle cx="80" cy="80" r={r} fill="none" stroke="var(--border)" strokeWidth="12" />
         <circle
@@ -226,7 +226,7 @@ function Dial({ score }: { score: number }) {
         />
       </svg>
       <div className="absolute inset-0 flex flex-col items-center justify-center">
-        <span className="text-5xl font-semibold tracking-tight text-foreground tabular-nums">
+        <span className="text-4xl font-semibold sm:text-5xl tracking-tight text-foreground tabular-nums">
           {score}
         </span>
         <span className="mt-1 text-[11px] uppercase tracking-wider text-muted-foreground">
