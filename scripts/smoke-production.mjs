@@ -22,7 +22,7 @@ globalThis.fetch = async (url, options) => {
 try {
   const root = await worker.fetch(new Request(`${origin}/`), {}, context);
   assert.equal(root.status, 200);
-  assert.ok((await root.text()).includes("See how your resume aligns"));
+  assert.ok((await root.text()).includes("Make your resume match your ambition."));
   console.log("PASS built worker: home page renders");
   for (const operation of ["analyse", "extract"]) {
     const files = await readdir(new URL("../.output/server/_ssr/", import.meta.url));

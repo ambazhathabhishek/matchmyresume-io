@@ -1,7 +1,24 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { ArrowLeft, Check, Copy } from "lucide-react";
-import type { Analysis } from "@/lib/analysis-schema";
+import {
+  ArrowLeft,
+  ArrowRight,
+  Check,
+  Copy,
+  FileText,
+  ChartNoAxesCombined,
+  ListChecks,
+  ShieldCheck,
+  CircleHelp,
+  LockKeyhole,
+  Trash2,
+  ChevronDown,
+  AlertCircle,
+  Minus,
+  PencilLine,
+  Briefcase,
+} from "lucide-react";
+import { ProductHeader, ProductFooter } from "@/components/workspace-shell";
 import { useSession } from "@/lib/session-context";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -37,343 +54,447 @@ function Results() {
 
   if (!ready)
     return (
-      <p role="status" className="p-8 text-sm text-muted-foreground">
-        Loading your results…
-      </p>
+      <div className="mm-page">
+        <ProductHeader />
+        <main className="mm-empty">
+          <div className="mm-empty-icon">
+            <ChartNoAxesCombined size={23} aria-hidden="true" />
+          </div>
+          <p role="status">Loading your results…</p>
+        </main>
+      </div>
     );
 
-  if (!data) {
+  if (!data)
     return (
-      <div className="flex min-h-screen items-center justify-center bg-surface-subtle px-6">
-        <div className="max-w-sm text-center">
-          <h1 className="text-lg font-semibold text-foreground">No analysis yet</h1>
-          <p className="mt-2 text-sm text-muted-foreground">
-            Run an analysis first to see your match results.
+      <div className="mm-page">
+        <ProductHeader />
+        <main className="mm-empty">
+          <div className="mm-empty-icon">
+            <FileText size={25} aria-hidden="true" />
+          </div>
+          <p className="mm-eyebrow">A clearer next step</p>
+          <h1 className="mt-3">No analysis yet</h1>
+          <p>
+            Start with your resume and a job description. Your alignment review and supported
+            writing suggestions will appear here.
           </p>
-          <Button asChild className="mt-5">
-            <Link to="/">Start an analysis</Link>
+          <Button asChild className="min-h-11">
+            <Link to="/">
+              Start an analysis
+              <ArrowRight size={15} aria-hidden="true" />
+            </Link>
           </Button>
+        </main>
+        <div className="mm-container">
+          <ProductFooter />
         </div>
       </div>
     );
-  }
 
   return (
-    <div className="min-h-screen bg-surface-subtle pb-20">
-      <header className="border-b border-border bg-background">
-        <div className="mx-auto grid max-w-6xl grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-4 py-4 sm:px-6">
-          <span className="text-[15px] font-semibold tracking-tight text-foreground">
-            Match<span className="text-primary">My</span>Resume
+    <div className="mm-page">
+      <ProductHeader
+        actions={
+          <>
+            <Link to="/" className="mm-back-link">
+              <ArrowLeft size={13} aria-hidden="true" />
+              Edit inputs
+            </Link>
+            <Button
+              size="sm"
+              variant="ghost"
+              className="mm-quiet-button"
+              onClick={() => {
+                clear();
+              }}
+            >
+              <Trash2 size={13} aria-hidden="true" />
+              Clear session
+            </Button>
+          </>
+        }
+      />
+      <main className="mm-results mm-container">
+        <div className="mm-results-heading">
+          <div>
+            <p className="mm-eyebrow">
+              <span className="mm-eyebrow-dot" aria-hidden="true" />
+              Your application insights
+            </p>
+            <h1>Your next move, in focus.</h1>
+            <p className="mm-subtle mt-2">
+              Understand the match. See the evidence. Refine your story.
+            </p>
+          </div>
+          <span className="mm-results-meta">
+            <LockKeyhole size={12} aria-hidden="true" />
+            Active session only
           </span>
-          <Link
-            to="/"
-            className="inline-flex items-center gap-1.5 text-xs text-muted-foreground transition-colors hover:text-foreground"
-          >
-            <ArrowLeft className="h-3.5 w-3.5" /> Edit inputs
-          </Link>
         </div>
-      </header>
-
-      <div className="mx-auto flex max-w-6xl justify-end px-4 pt-4 sm:px-6">
-        <Button
-          size="sm"
-          variant="ghost"
-          onClick={() => {
-            clear();
-          }}
-        >
-          Clear session
-        </Button>
-      </div>
-      <main className="mx-auto max-w-6xl space-y-6 px-4 py-8 sm:space-y-8 sm:px-6 sm:py-10">
-        <Section>
-          <div className="flex flex-col items-center gap-6 p-5 text-center sm:p-8 md:flex-row md:items-center md:gap-12 md:text-left">
-            {confirmed && data.matchScore !== null ? (
-              <Dial score={data.matchScore} />
-            ) : (
-              <div className="rounded-lg border border-border p-5 text-sm text-muted-foreground">
-                {data.matchScore === null ? "Score withheld" : "Review required"}
-              </div>
-            )}
-            <div className="min-w-0 max-w-xl">
-              <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
-                Verdict
-              </p>
-              <h1 className="mt-1 text-xl font-semibold tracking-tight text-foreground sm:text-2xl">
-                {confirmed && data.matchScore !== null
-                  ? `${data.matchScore}% alignment with reviewed requirements`
-                  : data.verdict}
-              </h1>
-              <p className="mt-3 text-sm leading-relaxed text-muted-foreground">{data.summary}</p>
+        <div className="mm-dashboard-top">
+          <section className="mm-panel" aria-labelledby="match-overview-title">
+            <div className="mm-panel-heading">
+              <h2 id="match-overview-title">Match overview</h2>
+              <span className="mm-mini-label">RESUME ↔ ROLE</span>
             </div>
-          </div>
-        </Section>
-
-        <Section title="Review job-requirement coverage">
-          <div className="space-y-4 px-4 pb-5 text-sm sm:px-6">
-            <p className="text-muted-foreground">
-              Every job source unit is listed below, including context excluded from the score.
-              Check for omitted requirements, incorrect priorities, and ambiguous matches. If
-              anything is wrong, use Edit inputs to clarify the job or resume and analyse again.
-              Source accounting and AI review cannot prove completeness.
+            <div className="mm-overview-body">
+              {confirmed && data.matchScore !== null ? (
+                <Dial score={data.matchScore} />
+              ) : (
+                <div className="mm-pending-score">
+                  <CircleHelp size={24} aria-hidden="true" />
+                  <span>{data.matchScore === null ? "Score withheld" : "Review required"}</span>
+                </div>
+              )}
+              <div className="mm-overview-copy">
+                <p className="mm-step-label">Resume-to-job alignment</p>
+                <h3 className="mt-2">
+                  {confirmed && data.matchScore !== null
+                    ? `${data.matchScore}% alignment with reviewed requirements`
+                    : data.verdict}
+                </h3>
+                <p>{data.summary}</p>
+              </div>
+            </div>
+            <div className="mm-overview-stats" aria-label="Assessment summary">
+              {(["strong", "partial", "missing", "uncertain"] as const).map((status) => (
+                <div key={status}>
+                  <span className={`mm-stat-dot mm-stat-${status}`} aria-hidden="true" />
+                  <strong>{data.skills.filter((skill) => skill.status === status).length}</strong>
+                  <span>{status}</span>
+                </div>
+              ))}
+            </div>
+            <p className="mm-score-note">
+              <CircleHelp aria-hidden="true" />
+              Alignment measures the evidence in your documents. It is not a hiring probability or
+              an actual ATS result.
             </p>
-            {data.warnings.map((warning, index) => (
-              <p role="alert" key={index} className="text-destructive">
-                {warning}
-              </p>
-            ))}
-            <details>
-              <summary className="cursor-pointer font-medium">
-                Inspect all {data.coverage.length} job source units
-              </summary>
-              <ul className="mt-3 space-y-3">
-                {data.coverage.map((unit) => (
-                  <li key={unit.id} className="rounded-md border border-border p-3">
-                    <p className="text-xs font-medium uppercase text-muted-foreground">
-                      {unit.id} · {unit.kind}
-                    </p>
-                    <blockquote className="mt-1 whitespace-pre-wrap">{unit.text}</blockquote>
-                  </li>
-                ))}
-              </ul>
-            </details>
-            <label className="flex items-start gap-3">
-              <input
-                type="checkbox"
-                className="mt-1 accent-primary"
-                checked={confirmed}
-                disabled={data.matchScore === null}
-                onChange={(event) => update({ requirementsConfirmed: event.target.checked })}
-              />
-              <span>
-                I reviewed all extracted requirements, excluded context, priorities and evidence
-                below. They represent this job accurately enough to show an alignment estimate.
-              </span>
-            </label>
-            {data.matchScore === null && (
-              <p className="text-muted-foreground">
-                Incomplete or uncertain extraction cannot receive a score. Edit the source text and
-                analyse again; the review checkbox cannot override this restriction.
-              </p>
-            )}
-          </div>
-        </Section>
-        <Section title="How this score works">
-          <div className="space-y-4 px-4 pb-5 text-sm text-muted-foreground sm:px-6">
-            <p>
-              Document alignment estimate, not a hiring probability or an actual ATS result. AI
-              selects and classifies criteria; repeated runs can differ. Exact quotations verify the
-              source text, not the relevance of the AI judgment. Review every row.
-            </p>
-            <p>
-              Rubric {data.rubricVersion}: strong = 1, partial = 0.5, missing or uncertain = 0.
-              Required criteria have weight 1 and preferred criteria 0.25 within each category.
-              After all source units are accounted for and you confirm coverage, categories with no
-              applicable extracted requirements are excluded and remaining weights are normalized.
-              Any extraction warning withholds the score. Arithmetic is deterministic for the same
-              assessed criteria. Completeness is not guaranteed.
-            </p>
-            <ul className="grid gap-2 sm:grid-cols-2">
+          </section>
+          <section className="mm-panel" aria-labelledby="category-title">
+            <div className="mm-panel-heading">
+              <h2 id="category-title">Category breakdown</h2>
+              <ChartNoAxesCombined size={15} className="text-muted-foreground" aria-hidden="true" />
+            </div>
+            <ul className="mm-category-list">
               {data.breakdown.map((row) => (
-                <li key={row.category} className="rounded-md border border-border p-3">
-                  <span className="font-medium text-foreground">{row.category}</span> · {row.weight}
-                  % base weight
-                  <br />
-                  {!confirmed
-                    ? `${row.count} criteria · awaiting your review`
-                    : row.score === null
-                      ? "No applicable extracted criteria"
-                      : `${Math.round(row.score)}% · ${row.count} criteria`}
+                <li key={row.category}>
+                  <div className="mm-category-label">
+                    <span>{row.category}</span>
+                    <strong>
+                      {!confirmed
+                        ? "Awaiting review"
+                        : row.score === null
+                          ? "Not assessed"
+                          : `${Math.round(row.score)}%`}
+                    </strong>
+                  </div>
+                  <div
+                    className="mm-category-track"
+                    role={confirmed && row.score !== null ? "meter" : undefined}
+                    aria-label={row.category}
+                    aria-valuemin={confirmed && row.score !== null ? 0 : undefined}
+                    aria-valuemax={confirmed && row.score !== null ? 100 : undefined}
+                    aria-valuenow={confirmed && row.score !== null ? row.score : undefined}
+                  >
+                    <div
+                      className="mm-category-fill"
+                      style={{ width: confirmed && row.score !== null ? `${row.score}%` : "0%" }}
+                    />
+                  </div>
+                  <p className="mm-category-help">
+                    {row.weight}% base weight · {row.count}{" "}
+                    {row.count === 1 ? "criterion" : "criteria"}
+                  </p>
                 </li>
               ))}
             </ul>
-          </div>
-        </Section>
-        <Section title="Requirements & source evidence">
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[560px] text-left text-sm">
-              <thead>
-                <tr className="border-b border-border text-xs uppercase tracking-wider text-muted-foreground">
-                  <th scope="col" className="px-4 py-3 font-medium sm:px-6">
-                    Criterion
-                  </th>
-                  <th scope="col" className="px-4 py-3 font-medium sm:px-6">
-                    Job requires
-                  </th>
-                  <th scope="col" className="px-4 py-3 font-medium sm:px-6">
-                    Your resume
-                  </th>
-                  <th scope="col" className="px-4 py-3 font-medium sm:px-6">
-                    Status
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {data.skills.map((s, i) => (
-                  <tr key={i} className="border-b border-border last:border-0">
-                    <td className="px-4 py-4 sm:px-6 font-medium text-foreground">{s.keyword}</td>
-                    <td className="px-4 py-4 sm:px-6 text-muted-foreground">
-                      {s.priority === "required" ? "Required" : "Preferred"}
-                      <blockquote className="mt-2 text-xs leading-relaxed">
-                        “{s.jobQuote}”
-                      </blockquote>
-                    </td>
-                    <td className="px-4 py-4 sm:px-6 text-muted-foreground">
-                      {s.resumeQuote ? `“${s.resumeQuote}”` : "No supporting evidence identified."}
-                      {s.evidenceWarning && (
-                        <p className="mt-2 text-xs text-destructive">{s.evidenceWarning}</p>
-                      )}
-                    </td>
-                    <td className="px-4 py-4 sm:px-6">
-                      <StatusChip status={s.status} />
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </Section>
-
-        <Section title="Keywords to review">
-          <div className="flex flex-wrap gap-2 px-4 pb-5 sm:px-6 sm:pb-6">
-            {data.missingKeywords.length === 0 && (
-              <p className="text-sm text-muted-foreground">
-                No verified missing keywords in the extracted criteria.
+          </section>
+        </div>
+        <div className="mm-section-stack">
+          <Section
+            title="Review job-requirement coverage"
+            icon={<ListChecks size={15} />}
+            className="mm-coverage"
+          >
+            <div className="mm-panel-body">
+              <p className="mm-panel-description">
+                Every job source unit is listed below, including context excluded from the score.
+                Check for omitted requirements, incorrect priorities, and ambiguous matches. If
+                anything is wrong, use Edit inputs to clarify the job or resume and analyse again.
+                Source accounting and AI review cannot prove completeness.
               </p>
-            )}
-            {data.missingKeywords.map((k) => (
-              <span
-                key={k}
-                className="rounded-full bg-danger-soft px-3 py-1 text-xs font-medium text-danger-soft-foreground"
-              >
-                {k}
-              </span>
-            ))}
-          </div>
-        </Section>
-
-        <Section title="Suggested bullet improvements">
-          <div className="divide-y divide-border">
-            <p className="px-4 py-4 text-sm text-muted-foreground sm:px-6">
+              {data.warnings.map((warning, index) => (
+                <p role="alert" key={index} className="mm-notice mt-3">
+                  <AlertCircle aria-hidden="true" />
+                  {warning}
+                </p>
+              ))}
+              <details className="mm-coverage-summary">
+                <summary>
+                  <FileText size={13} aria-hidden="true" />
+                  Inspect all {data.coverage.length} job source units
+                  <ChevronDown className="mm-chevron" aria-hidden="true" />
+                </summary>
+                <ul className="mm-coverage-list">
+                  {data.coverage.map((unit) => (
+                    <li key={unit.id} className="mm-source-quote">
+                      <p className="mm-source-label">
+                        {unit.id} · {unit.kind}
+                      </p>
+                      <blockquote>{unit.text}</blockquote>
+                    </li>
+                  ))}
+                </ul>
+              </details>
+              <div className="mm-review-check">
+                <label className="mm-consent">
+                  <input
+                    type="checkbox"
+                    checked={confirmed}
+                    disabled={data.matchScore === null}
+                    onChange={(event) => update({ requirementsConfirmed: event.target.checked })}
+                  />
+                  <span>
+                    I reviewed all extracted requirements, excluded context, priorities and evidence
+                    below. They represent this job accurately enough to show an alignment estimate.
+                  </span>
+                </label>
+              </div>
+              {data.matchScore === null && (
+                <p className="mm-panel-description mt-3">
+                  Incomplete or uncertain extraction cannot receive a score. Edit the source text
+                  and analyse again; the review checkbox cannot override this restriction.
+                </p>
+              )}
+              <details className="mm-methodology">
+                <summary>How this score works</summary>
+                <div className="mm-details-copy space-y-3">
+                  <p>
+                    Document alignment estimate, not a hiring probability or an actual ATS result.
+                    AI selects and classifies criteria; repeated runs can differ. Exact quotations
+                    verify the source text, not the relevance of the AI judgment. Review every row.
+                  </p>
+                  <p>
+                    Rubric {data.rubricVersion}: strong = 1, partial = 0.5, missing or uncertain =
+                    0. Required criteria have weight 1 and preferred criteria 0.25 within each
+                    category. After all source units are accounted for and you confirm coverage,
+                    categories with no applicable extracted requirements are excluded and remaining
+                    weights are normalized. Any extraction warning withholds the score. Arithmetic
+                    is deterministic for the same assessed criteria. Completeness is not guaranteed.
+                  </p>
+                </div>
+              </details>
+            </div>
+          </Section>
+          <Section
+            title="Requirements & source evidence"
+            icon={<Briefcase size={15} />}
+            action={<span className="mm-mini-label">{data.skills.length} criteria reviewed</span>}
+          >
+            <div className="mm-evidence-wrap">
+              <table className="mm-evidence-table">
+                <caption className="sr-only">
+                  Job requirements compared with your resume evidence and assessment status
+                </caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Criterion</th>
+                    <th scope="col">Job requires</th>
+                    <th scope="col">Your resume</th>
+                    <th scope="col">Status</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {data.skills.map((skill, index) => (
+                    <tr key={index}>
+                      <td className="mm-criterion">{skill.keyword}</td>
+                      <td data-label="Job requirement">
+                        <span className="mm-priority">
+                          {skill.priority === "required" ? "Required" : "Preferred"}
+                        </span>
+                        <blockquote>“{skill.jobQuote}”</blockquote>
+                      </td>
+                      <td data-label="Resume evidence">
+                        {skill.resumeQuote
+                          ? `“${skill.resumeQuote}”`
+                          : "No supporting evidence identified."}
+                        {skill.evidenceWarning && (
+                          <p className="mm-evidence-warning">{skill.evidenceWarning}</p>
+                        )}
+                      </td>
+                      <td>
+                        <StatusChip status={skill.status} />
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </Section>
+          <Section title="Keywords to review" icon={<CircleHelp size={15} />}>
+            <div className="mm-panel-body">
+              <p className="mm-panel-description mb-4">
+                Terms found in the job description with no verified mention in your resume. Add them
+                only when they reflect your actual experience.
+              </p>
+              <div className="mm-keywords">
+                {data.missingKeywords.length === 0 && (
+                  <p className="mm-panel-description">
+                    No verified missing keywords in the extracted criteria.
+                  </p>
+                )}
+                {data.missingKeywords.map((keyword) => (
+                  <span key={keyword} className="mm-keyword">
+                    <Minus size={11} aria-hidden="true" />
+                    {keyword}
+                  </span>
+                ))}
+              </div>
+            </div>
+          </Section>
+          <Section title="Suggested bullet improvements" icon={<PencilLine size={15} />}>
+            <p className="mm-panel-description mm-panel-body">
               Suggestions aim to improve clarity and professional wording while preserving your
               facts. Review ownership, qualifications, negations and metrics; automated checks do
               not guarantee accuracy. Copy a suggestion only after reviewing it.
             </p>
             {data.bulletRewrites.length === 0 && (
-              <p className="px-4 pb-4 text-sm text-muted-foreground sm:px-6">
+              <p className="mm-panel-description mm-panel-body">
                 No supported bullet improvements were returned. Ambiguous or unsupported suggestions
                 are withheld; your original resume is unchanged.
               </p>
             )}
-            {data.bulletRewrites.map((b, i) => (
-              <div key={i} className="grid gap-4 px-4 py-5 sm:px-6 sm:py-6 md:grid-cols-2">
-                <div>
-                  <p className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
-                    Original
-                  </p>
-                  <p className="mt-2 whitespace-pre-wrap text-sm leading-relaxed text-muted-foreground">
-                    {b.before}
-                  </p>
+            {data.bulletRewrites.map((bullet, index) => (
+              <div key={index} className="mm-comparison">
+                <div className="mm-comparison-title">
+                  <span>Suggestion {String(index + 1).padStart(2, "0")}</span>
+                  <CopyButton text={bullet.after} />
                 </div>
-                <div className="rounded-md border border-primary/25 bg-accent p-4">
-                  <p className="text-[11px] font-medium uppercase tracking-wider text-accent-foreground">
-                    Suggested
-                  </p>
-                  <p className="mt-2 text-sm leading-relaxed text-foreground">{b.after}</p>
-                  <p className="mt-3 text-xs text-muted-foreground">{b.why}</p>
-                  <div className="mt-3">
-                    <CopyButton text={b.after} />
+                <div className="mm-comparison-grid">
+                  <div className="mm-original">
+                    <span className="mm-comparison-label">
+                      <FileText size={11} aria-hidden="true" />
+                      Original
+                    </span>
+                    <p>{bullet.before}</p>
+                  </div>
+                  <div className="mm-suggestion">
+                    <span className="mm-comparison-label">
+                      <PencilLine size={11} aria-hidden="true" />
+                      Suggested
+                    </span>
+                    <p>{bullet.after}</p>
                   </div>
                 </div>
+                <p className="mm-comparison-reason">
+                  {bullet.why} · Review before using this suggestion.
+                </p>
               </div>
             ))}
-          </div>
-        </Section>
-
-        <Section
-          title="Tailored cover-letter draft"
-          action={data.coverLetter ? <CopyButton text={data.coverLetter} /> : undefined}
-        >
-          <p className="px-4 pb-4 text-sm text-muted-foreground sm:px-6">
-            This AI-assisted draft emphasizes supported resume facts relevant to the job. Review
-            each statement against the original sources below, personalize the sign-off, and verify
-            facts before sending. Automated safeguards can miss errors.
-          </p>
-          <p className="whitespace-pre-wrap px-4 pb-5 sm:px-6 sm:pb-6 text-sm leading-7 text-foreground">
-            {data.coverLetter ||
-              "No supporting evidence was found for a draft. Start from your own verified experience."}
-          </p>
-          {data.coverLetterSources.length > 0 && (
-            <details className="px-4 pb-5 text-sm sm:px-6">
-              <summary className="cursor-pointer font-medium">
-                Compare draft paragraphs with original evidence
-              </summary>
-              <div className="mt-3 space-y-4">
-                {data.coverLetterSources.map((paragraph, index) => (
-                  <div key={index} className="rounded-md border border-border p-3">
-                    <p className="font-medium">Suggested paragraph {index + 1}</p>
-                    <p className="mt-2">{paragraph.text}</p>
-                    <p className="mt-3 text-xs uppercase text-muted-foreground">
-                      Original resume evidence
-                    </p>
-                    {paragraph.resumeQuotes.map((quote, index) => (
-                      <blockquote key={index} className="mt-1 whitespace-pre-wrap">
-                        “{quote}”
-                      </blockquote>
-                    ))}
-                    <p className="mt-3 text-xs uppercase text-muted-foreground">Job context</p>
-                    {paragraph.jobQuotes.map((quote, index) => (
-                      <blockquote key={index} className="mt-1">
-                        “{quote}”
-                      </blockquote>
+          </Section>
+          <Section
+            title="Tailored cover-letter draft"
+            icon={<FileText size={15} />}
+            action={data.coverLetter ? <CopyButton text={data.coverLetter} /> : undefined}
+          >
+            <p className="mm-panel-description mm-panel-body">
+              This AI-assisted draft emphasizes supported resume facts relevant to the job. Review
+              each statement against the original sources below, personalize the sign-off, and
+              verify facts before sending. Automated safeguards can miss errors.
+            </p>
+            <div className="mm-letter-wrap">
+              <div className="mm-letter">
+                <div className="mm-letter-meta">
+                  <FileText size={13} aria-hidden="true" />
+                  <span>Your cover letter</span>
+                  <span className="ml-auto">Draft for review</span>
+                </div>
+                <p className="mm-letter-copy">
+                  {data.coverLetter ||
+                    "No supporting evidence was found for a draft. Start from your own verified experience."}
+                </p>
+              </div>
+              {data.coverLetterSources.length > 0 && (
+                <details className="mm-coverage-summary">
+                  <summary>
+                    <ShieldCheck size={13} aria-hidden="true" />
+                    Compare draft paragraphs with original evidence
+                    <ChevronDown className="mm-chevron" aria-hidden="true" />
+                  </summary>
+                  <div className="mm-coverage-list">
+                    {data.coverLetterSources.map((paragraph, index) => (
+                      <div key={index} className="mm-source-quote">
+                        <p className="mm-source-label">Suggested paragraph {index + 1}</p>
+                        <p>{paragraph.text}</p>
+                        <p className="mm-source-label mt-4">Original resume evidence</p>
+                        {paragraph.resumeQuotes.map((quote, index) => (
+                          <blockquote key={index} className="mt-1 whitespace-pre-wrap">
+                            “{quote}”
+                          </blockquote>
+                        ))}
+                        <p className="mm-source-label mt-4">Job context</p>
+                        {paragraph.jobQuotes.map((quote, index) => (
+                          <blockquote key={index} className="mt-1">
+                            “{quote}”
+                          </blockquote>
+                        ))}
+                      </div>
                     ))}
                   </div>
-                ))}
-              </div>
-            </details>
-          )}
-          {data.writingWarnings.map((warning, index) => (
-            <p key={index} className="px-4 pb-3 text-sm text-muted-foreground sm:px-6">
-              {warning}
-            </p>
-          ))}
-        </Section>
+                </details>
+              )}
+              {data.writingWarnings.map((warning, index) => (
+                <p key={index} className="mm-notice mt-3">
+                  <AlertCircle aria-hidden="true" />
+                  {warning}
+                </p>
+              ))}
+            </div>
+          </Section>
+        </div>
       </main>
+      <div className="mm-container">
+        <ProductFooter />
+      </div>
     </div>
   );
 }
 
 function Section({
   title,
+  icon,
   action,
   children,
+  className = "",
 }: {
-  title?: string;
+  title: string;
+  icon?: React.ReactNode;
   action?: React.ReactNode;
   children: React.ReactNode;
+  className?: string;
 }) {
   return (
-    <section className="overflow-hidden rounded-lg border border-border bg-card shadow-card">
-      {title && (
-        <div className="flex items-center justify-between border-b border-border px-4 py-4 sm:px-6">
-          <h2 className="text-sm font-semibold tracking-tight text-foreground">{title}</h2>
-          {action}
-        </div>
-      )}
+    <section className={`mm-panel ${className}`}>
+      <div className="mm-panel-heading">
+        <h2 className="flex items-center gap-2">
+          <span className="text-muted-foreground" aria-hidden="true">
+            {icon}
+          </span>
+          {title}
+        </h2>
+        {action}
+      </div>
       {children}
     </section>
   );
 }
 
 function StatusChip({ status }: { status: "strong" | "partial" | "missing" | "uncertain" }) {
-  const map = {
-    strong: "bg-accent text-accent-foreground",
-    partial: "bg-warn-soft text-warn-soft-foreground",
-    missing: "bg-danger-soft text-danger-soft-foreground",
-    uncertain: "bg-warn-soft text-warn-soft-foreground",
-  } as const;
   return (
-    <span className={`rounded-full px-2.5 py-1 text-xs font-medium capitalize ${map[status]}`}>
+    <span className={`mm-status mm-status-${status}`}>
+      <span className="mm-status-dot" aria-hidden="true" />
       {status}
     </span>
   );
@@ -382,37 +503,25 @@ function StatusChip({ status }: { status: "strong" | "partial" | "missing" | "un
 function Dial({ score }: { score: number }) {
   const r = 68;
   const c = 2 * Math.PI * r;
-  const [offset, setOffset] = useState(c);
-
-  useEffect(() => {
-    const t = setTimeout(() => setOffset(c - (Math.min(100, Math.max(0, score)) / 100) * c), 80);
-    return () => clearTimeout(t);
-  }, [score, c]);
-
   return (
-    <div className="relative h-[150px] w-[150px] shrink-0 sm:h-[180px] sm:w-[180px]">
-      <svg viewBox="0 0 160 160" className="h-full w-full -rotate-90">
-        <circle cx="80" cy="80" r={r} fill="none" stroke="var(--border)" strokeWidth="12" />
+    <div className="mm-dial" role="img" aria-label={`${score} out of 100 alignment`}>
+      <svg viewBox="0 0 160 160" aria-hidden="true">
+        <circle cx="80" cy="80" r={r} fill="none" stroke="#29304a" strokeWidth="7" />
         <circle
           cx="80"
           cy="80"
           r={r}
           fill="none"
-          stroke="var(--primary)"
-          strokeWidth="12"
+          stroke="#a1aaff"
+          strokeWidth="7"
           strokeLinecap="round"
           strokeDasharray={c}
-          strokeDashoffset={offset}
-          style={{ transition: "stroke-dashoffset 1s cubic-bezier(0.22,1,0.36,1)" }}
+          strokeDashoffset={c - (Math.min(100, Math.max(0, score)) / 100) * c}
         />
       </svg>
-      <div className="absolute inset-0 flex flex-col items-center justify-center">
-        <span className="text-4xl font-semibold sm:text-5xl tracking-tight text-foreground tabular-nums">
-          {score}
-        </span>
-        <span className="mt-1 text-[11px] uppercase tracking-wider text-muted-foreground">
-          Alignment
-        </span>
+      <div className="mm-dial-value" aria-hidden="true">
+        <strong>{score}</strong>
+        <span>out of 100</span>
       </div>
     </div>
   );
@@ -424,6 +533,7 @@ function CopyButton({ text }: { text: string }) {
     <Button
       variant="outline"
       size="sm"
+      className="mm-copy-button"
       onClick={async () => {
         try {
           await navigator.clipboard.writeText(text);
@@ -434,8 +544,8 @@ function CopyButton({ text }: { text: string }) {
         }
       }}
     >
-      {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
-      {copied ? "Copied" : "Copy"}
+      {copied ? <Check size={12} aria-hidden="true" /> : <Copy size={12} aria-hidden="true" />}
+      <span aria-live="polite">{copied ? "Copied" : "Copy"}</span>
     </Button>
   );
 }

@@ -1,7 +1,22 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { useEffect, useId, useRef, useState } from "react";
-import { ArrowRight, FileText, Loader2, Briefcase, Upload } from "lucide-react";
+import { useEffect, useId, useRef, useState, type CSSProperties } from "react";
+import {
+  ArrowRight,
+  FileText,
+  Loader2,
+  Briefcase,
+  Upload,
+  Type,
+  Image as ImageIcon,
+  ShieldCheck,
+  ChevronDown,
+  LockKeyhole,
+  Trash2,
+  AlertCircle,
+} from "lucide-react";
+import { ProductHeader, ProductFooter } from "@/components/workspace-shell";
+import { Entrance } from "@/components/entrance";
 import { analyseResume } from "@/lib/analyse.functions";
 import { extractFileText } from "@/lib/extract.functions";
 import { AnalysisInput, MAX_FILE_BYTES, MAX_TEXT_LENGTH, validateFile } from "@/lib/input-schema";
@@ -152,130 +167,219 @@ function Index() {
   }
 
   return (
-    <div className="min-h-screen bg-surface-subtle">
-      <header className="border-b border-border bg-background">
-        <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-4 sm:px-6">
-          <span className="font-semibold tracking-tight">
-            Match<span className="text-primary">My</span>Resume
-          </span>
-          <Button
-            variant="ghost"
-            size="sm"
-            disabled={!hydrated || !!busy}
-            onClick={() => {
-              clear();
-              setConsent(false);
-              setError("");
-            }}
+    <div className="mm-page">
+      <ProductHeader
+        actions={
+          <>
+            <span className="mm-header-note">
+              <LockKeyhole size={12} aria-hidden="true" />
+              In-memory workspace
+            </span>
+            <Button
+              variant="ghost"
+              size="sm"
+              className="mm-quiet-button"
+              disabled={!hydrated || !!busy}
+              onClick={() => {
+                clear();
+                setConsent(false);
+                setError("");
+              }}
+            >
+              <Trash2 size={13} aria-hidden="true" />
+              Clear session
+            </Button>
+          </>
+        }
+      />
+      <main>
+        <Entrance>
+          <section className="mm-hero" aria-labelledby="hero-title">
+            <p className="mm-eyebrow">
+              <span className="mm-eyebrow-dot" aria-hidden="true" />
+              Your experience. Clearly expressed.
+            </p>
+            <h1
+              id="hero-title"
+              className="mm-hero-title"
+              aria-label="Make your resume match your ambition."
+            >
+              {["Make your resume", "match your ambition."].map((line, lineIndex) => (
+                <span key={line} className="mm-hero-line" aria-hidden="true">
+                  {line.split(" ").map((word, wordIndex) => (
+                    <span
+                      key={`${lineIndex}-${wordIndex}`}
+                      className="mm-hero-word"
+                      style={{ "--word-index": lineIndex * 3 + wordIndex } as CSSProperties}
+                    >
+                      {word}
+                      {wordIndex < 2 ? "\u00a0" : ""}
+                    </span>
+                  ))}
+                </span>
+              ))}
+            </h1>
+            <p className="mm-hero-subtitle">
+              Understand your fit. Discover skill gaps. Build a stronger application.
+            </p>
+            <p className="mm-hero-description">
+              Compare your resume with a job description, identify missing skills, strengthen your
+              bullet points and create a tailored cover letter.
+            </p>
+            <div className="mm-hero-action">
+              <Button
+                size="lg"
+                className="mm-hero-cta"
+                disabled={!hydrated || !!busy}
+                onClick={() => {
+                  const section = document.getElementById("analysis-workspace");
+                  section?.scrollIntoView({
+                    behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches
+                      ? "instant"
+                      : "smooth",
+                    block: "start",
+                  });
+                  section?.querySelector("textarea")?.focus({ preventScroll: true });
+                }}
+              >
+                Analyze your resume <ArrowRight size={15} aria-hidden="true" />
+              </Button>
+              <p className="mm-hero-caption">
+                <ShieldCheck size={12} aria-hidden="true" />
+                Source-grounded insights. Every suggestion is yours to review.
+              </p>
+            </div>
+          </section>
+          <section
+            className="mm-workspace mm-container"
+            id="analysis-workspace"
+            aria-labelledby="workspace-title"
           >
-            Clear session
-          </Button>
-        </div>
-      </header>
-      <main className="mx-auto max-w-6xl px-4 py-10 sm:px-6 sm:py-14">
-        <p className="text-xs font-medium uppercase tracking-wider text-primary">
-          Evidence before assumptions
-        </p>
-        <h1 className="mt-3 max-w-2xl text-3xl font-semibold tracking-tight sm:text-4xl">
-          See how your resume aligns with the job.
-        </h1>
-        <p className="mt-3 max-w-2xl text-sm leading-relaxed text-muted-foreground">
-          Compare requirements with quoted evidence. Get an explained alignment score, suggested
-          bullet improvements and a tailored cover-letter draft. This is an AI-assisted review, not
-          an ATS test or hiring prediction.
-        </p>
-        <details className="mt-6 rounded-lg border border-border bg-card p-4 text-sm text-muted-foreground">
-          <summary className="cursor-pointer font-medium text-foreground">
-            How your information is handled
-          </summary>
-          <p className="mt-3 leading-relaxed">
-            Analysis sends both texts to Lovable’s AI gateway. PDF and image uploads are also sent
-            for AI transcription; DOCX text is extracted in your browser. Review extracted text for
-            errors. Remove contact details and sensitive information you do not need to share. This
-            application does not intentionally save documents in a server database. The gateway,
-            model provider and hosting services may retain data under their own policies; provider
-            retention and training terms have not been verified. Do not submit confidential
-            information.
-          </p>
-          <p className="mt-3">
-            Inputs and results stay in this page’s application memory while you move between inputs
-            and results. We do not save them in browser storage. Refreshing, closing the page, or 30
-            minutes without changes clears the active session. “Clear session” also removes this
-            app’s legacy stored data. It cannot delete provider copies. No automated safeguard
-            guarantees factual accuracy; review every suggestion before use.
-          </p>
-        </details>
-        <label className="mt-4 flex items-start gap-3 text-sm">
-          <input
-            type="checkbox"
-            className="mt-1 accent-primary"
-            checked={consent}
-            disabled={!hydrated || !!busy}
-            onChange={(e) => setConsent(e.target.checked)}
-          />
-          <span>
-            I understand the processing described above and have permission to submit these
-            documents.
-          </span>
-        </label>
-        <div className="mt-8 grid gap-5 md:grid-cols-2">
-          <PasteCard
-            icon={<FileText className="h-4 w-4" />}
-            label="Resume"
-            value={resume}
-            onChange={setResume}
-            disabled={!hydrated || !!busy}
-            canUpload={hydrated && consent}
-            extracting={busy === "Resume"}
-            onFile={handleFile}
-          />
-          <PasteCard
-            icon={<Briefcase className="h-4 w-4" />}
-            label="Job description"
-            value={job}
-            onChange={setJob}
-            disabled={!hydrated || !!busy}
-            canUpload={hydrated && consent}
-            extracting={busy === "Job description"}
-            onFile={handleFile}
-          />
-        </div>
-        {error && (
-          <p
-            role="alert"
-            className="mt-5 rounded-md border border-destructive/30 p-3 text-sm text-destructive"
-          >
-            {error}
-          </p>
-        )}
-        <div className="mt-6 flex flex-col items-start gap-3 sm:flex-row sm:items-center">
-          <Button
-            size="lg"
-            className="w-full sm:w-auto"
-            disabled={
-              !hydrated || !!busy || !consent || !AnalysisInput.safeParse({ resume, job }).success
-            }
-            onClick={onAnalyse}
-          >
-            {busy === "analysis" ? (
-              <>
-                <Loader2 className="h-4 w-4 animate-spin" /> Analysing…
-              </>
-            ) : (
-              <>
-                Analyse alignment <ArrowRight className="h-4 w-4" />
-              </>
+            <div className="mm-workspace-heading">
+              <div>
+                <p className="mm-step-label">01 / Your starting point</p>
+                <h2 id="workspace-title">Two documents. A clearer direction.</h2>
+              </div>
+              <p className="mm-subtle">Paste your text or upload a document.</p>
+            </div>
+            <details className="mm-privacy-panel">
+              <summary>
+                <LockKeyhole size={13} aria-hidden="true" />
+                How your information is handled
+                <ChevronDown className="mm-chevron" aria-hidden="true" />
+              </summary>
+              <div className="mm-privacy-body">
+                <p>
+                  Analysis sends both texts to Lovable’s AI gateway. PDF and image uploads are also
+                  sent for AI transcription; DOCX text is extracted in your browser. Review
+                  extracted text for errors. Remove contact details and sensitive information you do
+                  not need to share. This application does not intentionally save documents in a
+                  server database. The gateway, model provider and hosting services may retain data
+                  under their own policies; provider retention and training terms have not been
+                  verified. Do not submit confidential information.
+                </p>
+                <p>
+                  Inputs and results stay in this page’s application memory while you move between
+                  inputs and results. We do not save them in browser storage. Refreshing, closing
+                  the page, or 30 minutes without changes clears the active session. “Clear session”
+                  also removes this app’s legacy stored data. It cannot delete provider copies. No
+                  automated safeguard guarantees factual accuracy; review every suggestion before
+                  use.
+                </p>
+              </div>
+            </details>
+            <label className="mm-consent">
+              <input
+                type="checkbox"
+                checked={consent}
+                disabled={!hydrated || !!busy}
+                onChange={(e) => setConsent(e.target.checked)}
+              />
+              <span>
+                I understand the processing described above and have permission to submit these
+                documents.
+              </span>
+            </label>
+            <div className="mm-document-grid">
+              <PasteCard
+                icon={<FileText size={17} aria-hidden="true" />}
+                label="Resume"
+                value={resume}
+                onChange={setResume}
+                disabled={!hydrated || !!busy}
+                canUpload={hydrated && consent}
+                extracting={busy === "Resume"}
+                onFile={handleFile}
+              />
+              <PasteCard
+                icon={<Briefcase size={17} aria-hidden="true" />}
+                label="Job description"
+                value={job}
+                onChange={setJob}
+                disabled={!hydrated || !!busy}
+                canUpload={hydrated && consent}
+                extracting={busy === "Job description"}
+                onFile={handleFile}
+              />
+            </div>
+            {error && (
+              <p role="alert" className="mm-notice mm-notice-error">
+                <AlertCircle aria-hidden="true" />
+                <span>{error}</span>
+              </p>
             )}
-          </Button>
-          <p role="status" aria-live="polite" className="text-xs text-muted-foreground">
-            {busy
-              ? busy === "analysis"
-                ? "Extracting requirements, checking evidence and reviewing writing. This may take up to 45 seconds."
-                : "Extracting text. Please wait before analysing."
-              : "20–30,000 characters per document · PDF, DOCX or image up to 3 MB"}
-          </p>
-        </div>
+            <div className="mm-analysis-bar">
+              <p role="status" aria-live="polite" className="mm-action-caption">
+                {busy ? (
+                  <>
+                    <Loader2 className="animate-spin" aria-hidden="true" />
+                    <span>
+                      {busy === "analysis"
+                        ? "Extracting requirements, checking evidence and reviewing writing. This may take up to 45 seconds."
+                        : "Extracting text. Please wait before analysing."}
+                    </span>
+                  </>
+                ) : (
+                  <>
+                    <ShieldCheck aria-hidden="true" />
+                    <span>
+                      Evidence-based alignment, not a hiring prediction.
+                      <br />
+                      Your original resume stays yours. Review every suggestion.
+                    </span>
+                  </>
+                )}
+              </p>
+              <Button
+                size="lg"
+                className="mm-analyze-button"
+                disabled={
+                  !hydrated ||
+                  !!busy ||
+                  !consent ||
+                  !AnalysisInput.safeParse({ resume, job }).success
+                }
+                onClick={onAnalyse}
+              >
+                {busy === "analysis" ? (
+                  <>
+                    <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                    Analysing…
+                  </>
+                ) : (
+                  <>
+                    Analyse alignment
+                    <ArrowRight size={15} aria-hidden="true" />
+                  </>
+                )}
+              </Button>
+            </div>
+          </section>
+        </Entrance>
       </main>
+      <div className="mm-container">
+        <ProductFooter />
+      </div>
     </div>
   );
 }
@@ -302,23 +406,67 @@ function PasteCard({
   const id = useId();
   const fileRef = useRef<HTMLInputElement>(null);
   return (
-    <section
-      className="overflow-hidden rounded-lg border border-border bg-card shadow-card"
-      aria-busy={extracting}
-    >
-      <div className="flex items-center justify-between border-b border-border px-4 py-3">
-        <label htmlFor={id} className="flex items-center gap-2 text-sm font-medium">
-          {icon}
-          {label}
-        </label>
-        <Button
-          variant="ghost"
-          size="sm"
-          disabled={disabled || !canUpload}
-          onClick={() => fileRef.current?.click()}
+    <section className="mm-document" aria-busy={extracting}>
+      <div className="mm-document-header">
+        <span className="mm-document-icon">{icon}</span>
+        <div>
+          <label htmlFor={id} className="mm-document-label">
+            {label}
+          </label>
+          <p className="mm-document-hint">
+            {label === "Resume" ? "The experience you bring." : "The opportunity ahead."}
+          </p>
+        </div>
+        <span className="mm-document-number" aria-hidden="true">
+          {label === "Resume" ? "01" : "02"}
+        </span>
+      </div>
+      <div className="mm-input-options" role="group" aria-label={`${label} input options`}>
+        <button
+          type="button"
+          className="mm-mode-button mm-mode-active"
+          disabled={disabled}
+          onClick={() => document.getElementById(id)?.focus()}
         >
-          <Upload className="h-3.5 w-3.5" /> Upload
-        </Button>
+          <Type aria-hidden="true" />
+          Paste text
+        </button>
+        <button
+          type="button"
+          className="mm-mode-button"
+          disabled={disabled || !canUpload}
+          title={
+            !canUpload ? "Confirm the privacy disclosure above to upload" : "Upload a PDF or DOCX"
+          }
+          onClick={() => {
+            if (fileRef.current) {
+              fileRef.current.accept = ".pdf,.docx";
+              fileRef.current.click();
+            }
+          }}
+        >
+          <Upload aria-hidden="true" />
+          Document
+        </button>
+        <button
+          type="button"
+          className="mm-mode-button"
+          disabled={disabled || !canUpload}
+          title={
+            !canUpload
+              ? "Confirm the privacy disclosure above to upload"
+              : "Upload a PNG, JPG or WEBP"
+          }
+          onClick={() => {
+            if (fileRef.current) {
+              fileRef.current.accept = ".png,.jpg,.jpeg,.webp";
+              fileRef.current.click();
+            }
+          }}
+        >
+          <ImageIcon aria-hidden="true" />
+          Image
+        </button>
       </div>
       <input
         ref={fileRef}
@@ -335,20 +483,33 @@ function PasteCard({
       />
       <Textarea
         id={id}
-        aria-describedby={`${id}-count`}
+        aria-describedby={`${id}-count ${id}-formats`}
         value={value}
         onChange={(e) => onChange(e.target.value)}
         disabled={disabled}
         maxLength={MAX_TEXT_LENGTH}
-        placeholder={`Paste your ${label.toLowerCase()} here…`}
-        className="min-h-[250px] resize-y rounded-none border-0 bg-transparent p-4 text-sm leading-relaxed shadow-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary sm:min-h-[340px]"
+        placeholder={
+          label === "Resume"
+            ? "Paste your resume here…\nYour skills, experience and achievements."
+            : "Paste the job description here…\nInclude the role, responsibilities and requirements."
+        }
+        className="mm-textarea"
       />
-      <p
-        id={`${id}-count`}
-        className="border-t border-border px-4 py-2 text-right text-xs text-muted-foreground"
-      >
-        {extracting ? "Extracting…" : `${value.length.toLocaleString()} / 30,000 characters`}
-      </p>
+      <div className="mm-document-footer">
+        <span id={`${id}-formats`}>
+          {extracting ? (
+            <span className="mm-loading-inline">
+              <Loader2 size={12} className="animate-spin" aria-hidden="true" />
+              Extracting text…
+            </span>
+          ) : (
+            "PDF, DOCX or image · up to 3 MB"
+          )}
+        </span>
+        <span id={`${id}-count`} className="mm-character-count">
+          {value.length.toLocaleString()} / 30,000 characters
+        </span>
+      </div>
     </section>
   );
 }
