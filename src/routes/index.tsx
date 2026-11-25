@@ -1,28 +1,39 @@
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { useRef, useState } from "react";
-import { ArrowRight, FileText, Loader2, Briefcase, Upload, Image as ImageIcon, Type } from "lucide-react";
+import { useEffect, useId, useRef, useState, type CSSProperties } from "react";
+import {
+  ArrowRight,
+  FileText,
+  Loader2,
+  Briefcase,
+  Upload,
+  Type,
+  Image as ImageIcon,
+  ShieldCheck,
+  ChevronDown,
+  LockKeyhole,
+  Trash2,
+  AlertCircle,
+} from "lucide-react";
+import { ProductHeader, ProductFooter } from "@/components/workspace-shell";
+import { Entrance } from "@/components/entrance";
 import { analyseResume } from "@/lib/analyse.functions";
 import { extractFileText } from "@/lib/extract.functions";
+import { AnalysisInput, MAX_FILE_BYTES, MAX_TEXT_LENGTH, validateFile } from "@/lib/input-schema";
+import { useSession } from "@/lib/session-context";
+import { errorMessage } from "@/lib/client-errors";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { toast } from "sonner";
-import { cn } from "@/lib/utils";
-
 
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "MatchMyResume — Score your resume against any job" },
+      { title: "MatchMyResume — Evidence-based resume alignment" },
       {
         name: "description",
         content:
-          "Paste a resume and a job description to get a match score, skills gap table, missing keywords, rewritten bullets and a tailored cover letter.",
-      },
-      { property: "og:title", content: "MatchMyResume — Score your resume against any job" },
-      {
-        property: "og:description",
-        content: "Match score, skills gap, missing keywords, bullet rewrites and a cover letter in one pass.",
+          "Compare your resume with job requirements, review source evidence and improve wording while preserving your experience.",
       },
     ],
   }),
@@ -32,288 +43,485 @@ export const Route = createFileRoute("/")({
 function Index() {
   const navigate = useNavigate();
   const analyse = useServerFn(analyseResume);
-  const [resume, setResume] = useState("");
-  const [job, setJob] = useState("");
-  const [loading, setLoading] = useState(false);
+  const extract = useServerFn(extractFileText);
+  const { session, update, clear } = useSession();
+  const { resume, job } = session;
+  const setResume = (resume: string) =>
+    update({ resume, analysis: null, requirementsConfirmed: false });
+  const setJob = (job: string) => update({ job, analysis: null, requirementsConfirmed: false });
+  const [busy, setBusy] = useState<"analysis" | "Resume" | "Job description" | null>(null);
+  const [hydrated, setHydrated] = useState(false);
+  const [consent, setConsent] = useState(false);
+  const [error, setError] = useState("");
+  const locked = useRef(false);
+  const alive = useRef(true);
+  const cancelWorker = useRef<(() => void) | null>(null);
+  useEffect(() => {
+    alive.current = true;
+    setHydrated(true);
+    return () => {
+      alive.current = false;
+      cancelWorker.current?.();
+    };
+  }, []);
 
-  const ready = resume.trim().length >= 20 && job.trim().length >= 20;
+  async function handleFile(file: File, label: "Resume" | "Job description") {
+    if (locked.current || !consent) return;
+    locked.current = true;
+    setBusy(label);
+    setError("");
+    try {
+      if (!file.size || file.size > MAX_FILE_BYTES) throw new Error("FILE_SIZE");
+      let text: string;
+      if (/\.docx$/i.test(file.name)) {
+        if (
+          file.type &&
+          file.type !== "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+        )
+          throw new Error("FILE_TYPE");
+        const buffer = await file.arrayBuffer();
+        text = await new Promise<string>((resolve, reject) => {
+          const worker = new Worker(new URL("../lib/docx.worker.ts", import.meta.url), {
+            type: "module",
+          });
+          const finish = () => {
+            clearTimeout(timer);
+            worker.terminate();
+            cancelWorker.current = null;
+          };
+          const timer = setTimeout(() => {
+            finish();
+            reject(new Error("TIMEOUT"));
+          }, 10_000);
+          cancelWorker.current = () => {
+            finish();
+            reject(new Error("CANCELLED"));
+          };
+          worker.onmessage = (event) => {
+            finish();
+            if (typeof event.data.text === "string") resolve(event.data.text);
+            else reject(new Error("FILE_TYPE"));
+          };
+          worker.onerror = () => {
+            finish();
+            reject(new Error("FILE_TYPE"));
+          };
+          worker.postMessage(buffer, [buffer]);
+        });
+      } else {
+        const mimeType = validateFile(file);
+        const dataUrl = await new Promise<string>((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(String(reader.result));
+          reader.onerror = () => reject(new Error("FILE_TYPE"));
+          reader.readAsDataURL(file);
+        });
+        const result = await extract({
+          data: {
+            filename: file.name,
+            mimeType,
+            dataUrl,
+            kind: mimeType === "application/pdf" ? "document" : "image",
+          },
+        });
+        if (!result.ok) throw new Error(result.code);
+        text = result.text;
+      }
+      if (text.trim().length < 20 || text.length > MAX_TEXT_LENGTH) throw new Error("INVALID_TEXT");
+      if (!alive.current) return;
+      (label === "Resume" ? setResume : setJob)(text.trim());
+      toast.success(
+        "Text extracted. Review wording, numbers and any unreadable sections before analysing.",
+      );
+    } catch (err) {
+      if (alive.current) setError(errorMessage(err));
+    } finally {
+      locked.current = false;
+      if (alive.current) setBusy(null);
+    }
+  }
 
   async function onAnalyse() {
-    if (loading) return;
-    if (resume.trim().length < 20 || job.trim().length < 20) {
-      toast.error(
-        resume.trim().length < 20 && job.trim().length < 20
-          ? "Please paste both your resume and the job description."
-          : resume.trim().length < 20
-            ? "Please paste your resume text before analysing."
-            : "Please paste the job description before analysing.",
-      );
+    if (locked.current || !consent) return;
+    const input = AnalysisInput.safeParse({ resume, job });
+    if (!input.success) {
+      setError("Add 20–30,000 characters in each box.");
       return;
     }
-    setLoading(true);
+    locked.current = true;
+    setBusy("analysis");
+    setError("");
+    update({ analysis: null, requirementsConfirmed: false });
     try {
-      const result = await analyse({ data: { resume, job } });
-      sessionStorage.setItem("mmr:analysis", JSON.stringify(result));
-      navigate({ to: "/results" });
+      const result = await analyse({ data: input.data });
+      if (!alive.current) return;
+      if (!result.ok) throw new Error(result.code);
+      update({ analysis: result.analysis, requirementsConfirmed: false });
+      await navigate({ to: "/results" });
     } catch (err) {
-      const message = err instanceof Error ? err.message : "";
-      toast.error(
-        message.includes("RATE_LIMIT")
-          ? "Too many requests right now — try again in a minute."
-          : message.includes("NO_CREDITS")
-            ? "AI credits exhausted. Add credits in your workspace to continue."
-            : "Analysis failed. Please try again.",
-      );
+      if (alive.current) setError(errorMessage(err));
     } finally {
-      setLoading(false);
+      locked.current = false;
+      if (alive.current) setBusy(null);
     }
   }
 
   return (
-    <div className="min-h-screen bg-surface-subtle">
-      <header className="border-b border-border bg-background">
-        <div className="mx-auto grid max-w-6xl grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-4 py-4 sm:px-6">
-          <span className="truncate text-[15px] font-semibold tracking-tight text-foreground">
-            Match<span className="text-primary">My</span>Resume
-          </span>
-          <span className="hidden shrink-0 text-xs text-muted-foreground sm:inline">
-            Resume ↔ job description analysis
-          </span>
-        </div>
-      </header>
-
-      <main className="mx-auto max-w-6xl px-4 py-10 sm:px-6 sm:py-14">
-        <h1 className="max-w-2xl text-2xl font-semibold tracking-tight text-foreground sm:text-3xl lg:text-4xl">
-          See how your resume scores against the job — before a recruiter does.
-        </h1>
-        <p className="mt-3 max-w-xl text-sm leading-relaxed text-muted-foreground sm:text-[15px]">
-          Paste both sides. You get a match score, a skills gap table, missing keywords, rewritten
-          bullets and a tailored cover letter.
-        </p>
-
-        <div className="mt-8 grid gap-5 sm:mt-10 md:grid-cols-2">
-          <PasteCard
-            icon={<FileText className="h-4 w-4" />}
-            label="Resume"
-            hint="Plain text works best"
-            value={resume}
-            onChange={setResume}
-            placeholder="Paste your full resume here…"
-          />
-          <PasteCard
-            icon={<Briefcase className="h-4 w-4" />}
-            label="Job description"
-            hint="Include requirements section"
-            value={job}
-            onChange={setJob}
-            placeholder="Paste the job description here…"
-          />
-        </div>
-
-        <div className="mt-6 flex flex-col items-start gap-3 sm:flex-row sm:items-center sm:gap-4">
-          <Button size="lg" className="w-full sm:w-auto" disabled={loading} onClick={onAnalyse}>
-            {loading ? (
-              <>
-                <Loader2 className="h-4 w-4 animate-spin" /> Analysing…
-              </>
-            ) : (
-              <>
-                Analyse <ArrowRight className="h-4 w-4" />
-              </>
-            )}
-          </Button>
-          {!ready && (
-            <span className="text-xs text-muted-foreground">
-              {resume.trim().length < 20 && job.trim().length < 20
-                ? "Paste at least 20 characters into both boxes to run the analysis."
-                : resume.trim().length < 20
-                  ? "Add your resume text (at least 20 characters) to run the analysis."
-                  : "Add the job description (at least 20 characters) to run the analysis."}
+    <div className="mm-page">
+      <ProductHeader
+        actions={
+          <>
+            <span className="mm-header-note">
+              <LockKeyhole size={12} aria-hidden="true" />
+              In-memory workspace
             </span>
-          )}
-
-        </div>
+            <Button
+              variant="ghost"
+              size="sm"
+              className="mm-quiet-button"
+              disabled={!hydrated || !!busy}
+              onClick={() => {
+                clear();
+                setConsent(false);
+                setError("");
+              }}
+            >
+              <Trash2 size={13} aria-hidden="true" />
+              Clear session
+            </Button>
+          </>
+        }
+      />
+      <main>
+        <Entrance>
+          <section className="mm-hero" aria-labelledby="hero-title">
+            <p className="mm-eyebrow">
+              <span className="mm-eyebrow-dot" aria-hidden="true" />
+              Your experience. Clearly expressed.
+            </p>
+            <h1
+              id="hero-title"
+              className="mm-hero-title"
+              aria-label="Make your resume match your ambition."
+            >
+              {["Make your resume", "match your ambition."].map((line, lineIndex) => (
+                <span key={line} className="mm-hero-line" aria-hidden="true">
+                  {line.split(" ").map((word, wordIndex) => (
+                    <span
+                      key={`${lineIndex}-${wordIndex}`}
+                      className="mm-hero-word"
+                      style={{ "--word-index": lineIndex * 3 + wordIndex } as CSSProperties}
+                    >
+                      {word}
+                      {wordIndex < 2 ? "\u00a0" : ""}
+                    </span>
+                  ))}
+                </span>
+              ))}
+            </h1>
+            <p className="mm-hero-subtitle">
+              Understand your fit. Discover skill gaps. Build a stronger application.
+            </p>
+            <p className="mm-hero-description">
+              Compare your resume with a job description, identify missing skills, strengthen your
+              bullet points and create a tailored cover letter.
+            </p>
+            <div className="mm-hero-action">
+              <Button
+                size="lg"
+                className="mm-hero-cta"
+                disabled={!hydrated || !!busy}
+                onClick={() => {
+                  const section = document.getElementById("analysis-workspace");
+                  section?.scrollIntoView({
+                    behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches
+                      ? "instant"
+                      : "smooth",
+                    block: "start",
+                  });
+                  section?.querySelector("textarea")?.focus({ preventScroll: true });
+                }}
+              >
+                Analyze your resume <ArrowRight size={15} aria-hidden="true" />
+              </Button>
+              <div className="mt-3">
+                <Button asChild variant="outline" className="min-h-11">
+                  <Link to="/results" search={{ sample: true }}>
+                    Explore sample analysis
+                  </Link>
+                </Button>
+              </div>
+              <p className="mm-hero-caption">
+                <ShieldCheck size={12} aria-hidden="true" />
+                Source-grounded insights. Every suggestion is yours to review.
+              </p>
+            </div>
+          </section>
+          <section
+            className="mm-workspace mm-container"
+            id="analysis-workspace"
+            aria-labelledby="workspace-title"
+          >
+            <div className="mm-workspace-heading">
+              <div>
+                <p className="mm-step-label">01 / Your starting point</p>
+                <h2 id="workspace-title">Two documents. A clearer direction.</h2>
+              </div>
+              <p className="mm-subtle">Paste your text or upload a document.</p>
+            </div>
+            <p className="mm-panel-description mb-4">
+              Try the synthetic sample without uploading anything. Live analysis requires configured
+              protected access; it is disabled on the public portfolio.
+            </p>
+            <details className="mm-privacy-panel">
+              <summary>
+                <LockKeyhole size={13} aria-hidden="true" />
+                How your information is handled
+                <ChevronDown className="mm-chevron" aria-hidden="true" />
+              </summary>
+              <div className="mm-privacy-body">
+                <p>
+                  Analysis sends both texts to Lovable’s AI gateway. PDF and image uploads are also
+                  sent for AI transcription; DOCX text is extracted in your browser. Review
+                  extracted text for errors. Remove contact details and sensitive information you do
+                  not need to share. This application does not intentionally save documents in a
+                  server database. The gateway, model provider and hosting services may retain data
+                  under their own policies; provider retention and training terms have not been
+                  verified. Submitted content may appear in provider activity logs. Do not submit
+                  confidential information.
+                </p>
+                <p>
+                  Inputs and results stay in this page’s application memory while you move between
+                  inputs and results. We do not save them in browser storage. Refreshing, closing
+                  the page, or 30 minutes without changes clears the active session. “Clear session”
+                  also removes this app’s legacy stored data. It cannot delete provider copies. No
+                  automated safeguard guarantees factual accuracy; review every suggestion before
+                  use.
+                </p>
+              </div>
+            </details>
+            <label className="mm-consent">
+              <input
+                type="checkbox"
+                checked={consent}
+                disabled={!hydrated || !!busy}
+                onChange={(e) => setConsent(e.target.checked)}
+              />
+              <span>
+                I understand the processing described above and have permission to submit these
+                documents.
+              </span>
+            </label>
+            <div className="mm-document-grid">
+              <PasteCard
+                icon={<FileText size={17} aria-hidden="true" />}
+                label="Resume"
+                value={resume}
+                onChange={setResume}
+                disabled={!hydrated || !!busy}
+                canUpload={hydrated && consent}
+                extracting={busy === "Resume"}
+                onFile={handleFile}
+              />
+              <PasteCard
+                icon={<Briefcase size={17} aria-hidden="true" />}
+                label="Job description"
+                value={job}
+                onChange={setJob}
+                disabled={!hydrated || !!busy}
+                canUpload={hydrated && consent}
+                extracting={busy === "Job description"}
+                onFile={handleFile}
+              />
+            </div>
+            {error && (
+              <p role="alert" className="mm-notice mm-notice-error">
+                <AlertCircle aria-hidden="true" />
+                <span>{error}</span>
+              </p>
+            )}
+            <div className="mm-analysis-bar">
+              <p role="status" aria-live="polite" className="mm-action-caption">
+                {busy ? (
+                  <>
+                    <Loader2 className="animate-spin" aria-hidden="true" />
+                    <span>
+                      {busy === "analysis"
+                        ? "Extracting requirements, checking evidence and reviewing writing. This may take up to 45 seconds."
+                        : "Extracting text. Please wait before analysing."}
+                    </span>
+                  </>
+                ) : (
+                  <>
+                    <ShieldCheck aria-hidden="true" />
+                    <span>
+                      Evidence-based alignment, not a hiring prediction.
+                      <br />
+                      Your original resume stays yours. Review every suggestion.
+                    </span>
+                  </>
+                )}
+              </p>
+              <Button
+                size="lg"
+                className="mm-analyze-button"
+                disabled={
+                  !hydrated ||
+                  !!busy ||
+                  !consent ||
+                  !AnalysisInput.safeParse({ resume, job }).success
+                }
+                onClick={onAnalyse}
+              >
+                {busy === "analysis" ? (
+                  <>
+                    <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                    Analysing…
+                  </>
+                ) : (
+                  <>
+                    Analyse alignment
+                    <ArrowRight size={15} aria-hidden="true" />
+                  </>
+                )}
+              </Button>
+            </div>
+          </section>
+        </Entrance>
       </main>
+      <div className="mm-container">
+        <ProductFooter />
+      </div>
     </div>
   );
-}
-
-const DOC_ACCEPT = ".pdf,.doc,.docx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document";
-const IMG_ACCEPT = ".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp";
-
-function fileToDataUrl(file: File) {
-  return new Promise<string>((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(String(reader.result));
-    reader.onerror = () => reject(new Error("READ_FAILED"));
-    reader.readAsDataURL(file);
-  });
 }
 
 function PasteCard({
   icon,
   label,
-  hint,
   value,
   onChange,
-  placeholder,
+  disabled,
+  canUpload,
+  extracting,
+  onFile,
 }: {
   icon: React.ReactNode;
-  label: string;
-  hint: string;
+  label: "Resume" | "Job description";
   value: string;
-  onChange: (v: string) => void;
-  placeholder: string;
+  onChange: (value: string) => void;
+  disabled: boolean;
+  canUpload: boolean;
+  extracting: boolean;
+  onFile: (file: File, label: "Resume" | "Job description") => Promise<void>;
 }) {
-  const extract = useServerFn(extractFileText);
-  const [mode, setMode] = useState<"paste" | "document" | "image">("paste");
-  const [busy, setBusy] = useState(false);
-  const [fileName, setFileName] = useState<string | null>(null);
-  const docRef = useRef<HTMLInputElement>(null);
-  const imgRef = useRef<HTMLInputElement>(null);
-
-  async function handleFile(file: File, kind: "document" | "image") {
-    setBusy(true);
-    setFileName(file.name);
-    try {
-      let text = "";
-      if (/\.docx$/i.test(file.name)) {
-        const mammoth = await import("mammoth/mammoth.browser");
-        const buffer = await file.arrayBuffer();
-        text = (await mammoth.extractRawText({ arrayBuffer: buffer })).value.trim();
-        if (text.length < 10) throw new Error("EXTRACTION_FAILED");
-      } else {
-        const dataUrl = await fileToDataUrl(file);
-        const res = await extract({
-          data: {
-            filename: file.name,
-            mimeType: file.type || "application/octet-stream",
-            dataUrl,
-            kind: kind === "image" ? "image" : "document",
-          },
-        });
-        text = res.text;
-      }
-      onChange(text);
-      setMode("paste");
-      toast.success(`Extracted text from ${file.name} — review it before analysing.`);
-    } catch (err) {
-      const message = err instanceof Error ? err.message : "";
-      setFileName(null);
-      toast.error(
-        message.includes("RATE_LIMIT")
-          ? "Too many requests right now — try again in a minute."
-          : message.includes("NO_CREDITS")
-            ? "AI credits exhausted. Add credits in your workspace to continue."
-            : `Couldn't read text from ${file.name}. Try another file or paste the text manually.`,
-      );
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  const tabs = [
-    { id: "paste" as const, label: "Paste Text", short: "Paste", icon: <Type className="h-3.5 w-3.5" /> },
-    { id: "document" as const, label: "Upload Document", short: "Document", icon: <Upload className="h-3.5 w-3.5" /> },
-    { id: "image" as const, label: "Upload Image", short: "Image", icon: <ImageIcon className="h-3.5 w-3.5" /> },
-  ];
-
+  const id = useId();
+  const fileRef = useRef<HTMLInputElement>(null);
   return (
-    <div className="rounded-lg border border-border bg-card shadow-card">
-      <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 border-b border-border px-4 py-3">
-        <div className="flex min-w-0 items-center gap-2 text-sm font-medium text-foreground">
-          <span className="shrink-0">{icon}</span>
-          <span className="truncate">{label}</span>
+    <section className="mm-document" aria-busy={extracting}>
+      <div className="mm-document-header">
+        <span className="mm-document-icon">{icon}</span>
+        <div>
+          <label htmlFor={id} className="mm-document-label">
+            {label}
+          </label>
+          <p className="mm-document-hint">
+            {label === "Resume" ? "The experience you bring." : "The opportunity ahead."}
+          </p>
         </div>
-        <span className="hidden shrink-0 text-xs text-muted-foreground sm:inline">{hint}</span>
+        <span className="mm-document-number" aria-hidden="true">
+          {label === "Resume" ? "01" : "02"}
+        </span>
       </div>
-
-      <div className="flex flex-wrap gap-1 border-b border-border px-3 py-2">
-        {tabs.map((t) => (
-          <button
-            key={t.id}
-            type="button"
-            onClick={() => {
-              setMode(t.id);
-              if (t.id === "document") docRef.current?.click();
-              if (t.id === "image") imgRef.current?.click();
-            }}
-            className={cn(
-              "flex shrink-0 items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors",
-              mode === t.id
-                ? "bg-primary/10 text-primary"
-                : "text-muted-foreground hover:bg-muted hover:text-foreground",
-            )}
-          >
-            {t.icon}
-            <span className="sm:hidden">{t.short}</span>
-            <span className="hidden sm:inline">{t.label}</span>
-          </button>
-
-        ))}
-      </div>
-
-      <input
-        ref={docRef}
-        type="file"
-        accept={DOC_ACCEPT}
-        className="hidden"
-        onChange={(e) => {
-          const f = e.target.files?.[0];
-          e.target.value = "";
-          if (f) void handleFile(f, "document");
-        }}
-      />
-      <input
-        ref={imgRef}
-        type="file"
-        accept={IMG_ACCEPT}
-        className="hidden"
-        onChange={(e) => {
-          const f = e.target.files?.[0];
-          e.target.value = "";
-          if (f) void handleFile(f, "image");
-        }}
-      />
-
-      {mode === "paste" ? (
-        <Textarea
-          value={value}
-          onChange={(e) => onChange(e.target.value)}
-          placeholder={placeholder}
-          className="min-h-[220px] sm:min-h-[340px] resize-y rounded-none border-0 bg-transparent px-4 py-4 text-sm leading-relaxed shadow-none focus-visible:ring-0"
-        />
-      ) : (
+      <div className="mm-input-options" role="group" aria-label={`${label} input options`}>
         <button
           type="button"
-          disabled={busy}
-          onClick={() => (mode === "document" ? docRef : imgRef).current?.click()}
-          className="flex min-h-[220px] sm:min-h-[340px] w-full flex-col items-center justify-center gap-2 px-4 sm:px-6 text-center"
+          className="mm-mode-button mm-mode-active"
+          disabled={disabled}
+          onClick={() => document.getElementById(id)?.focus()}
         >
-          {busy ? (
-            <>
-              <Loader2 className="h-5 w-5 animate-spin text-primary" />
-              <span className="text-sm text-muted-foreground">Extracting text…</span>
-            </>
-          ) : (
-            <>
-              <Upload className="h-5 w-5 text-muted-foreground" />
-              <span className="text-sm font-medium text-foreground">
-                {mode === "document" ? "Choose a PDF, DOC or DOCX" : "Choose a PNG, JPG or WEBP"}
-              </span>
-              <span className="text-xs text-muted-foreground">
-                We extract the text so you can review and edit it before analysing.
-              </span>
-            </>
-          )}
+          <Type aria-hidden="true" />
+          Paste text
         </button>
-      )}
-
-      <div className="flex items-center justify-between border-t border-border px-4 py-2 text-[11px] text-muted-foreground">
-        <span className="truncate">{fileName ?? ""}</span>
-        <span>{value.trim().length} characters</span>
+        <button
+          type="button"
+          className="mm-mode-button"
+          disabled={disabled || !canUpload}
+          title={
+            !canUpload ? "Confirm the privacy disclosure above to upload" : "Upload a PDF or DOCX"
+          }
+          onClick={() => {
+            if (fileRef.current) {
+              fileRef.current.accept = ".pdf,.docx";
+              fileRef.current.click();
+            }
+          }}
+        >
+          <Upload aria-hidden="true" />
+          Document
+        </button>
+        <button
+          type="button"
+          className="mm-mode-button"
+          disabled={disabled || !canUpload}
+          title={
+            !canUpload
+              ? "Confirm the privacy disclosure above to upload"
+              : "Upload a PNG, JPG or WEBP"
+          }
+          onClick={() => {
+            if (fileRef.current) {
+              fileRef.current.accept = ".png,.jpg,.jpeg,.webp";
+              fileRef.current.click();
+            }
+          }}
+        >
+          <ImageIcon aria-hidden="true" />
+          Image
+        </button>
       </div>
-    </div>
+      <input
+        ref={fileRef}
+        aria-label={`Upload ${label.toLowerCase()}`}
+        type="file"
+        className="hidden"
+        disabled={disabled || !canUpload}
+        accept=".pdf,.docx,.png,.jpg,.jpeg,.webp"
+        onChange={(e) => {
+          const file = e.target.files?.[0];
+          e.target.value = "";
+          if (file) void onFile(file, label);
+        }}
+      />
+      <Textarea
+        id={id}
+        aria-describedby={`${id}-count ${id}-formats`}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        disabled={disabled}
+        maxLength={MAX_TEXT_LENGTH}
+        placeholder={
+          label === "Resume"
+            ? "Paste your resume here…\nYour skills, experience and achievements."
+            : "Paste the job description here…\nInclude the role, responsibilities and requirements."
+        }
+        className="mm-textarea"
+      />
+      <div className="mm-document-footer">
+        <span id={`${id}-formats`}>
+          {extracting ? (
+            <span className="mm-loading-inline">
+              <Loader2 size={12} className="animate-spin" aria-hidden="true" />
+              Extracting text…
+            </span>
+          ) : (
+            "PDF, DOCX or image · up to 3 MB"
+          )}
+        </span>
+        <span id={`${id}-count`} className="mm-character-count">
+          {value.length.toLocaleString()} / 30,000 characters
+        </span>
+      </div>
+    </section>
   );
-
 }
