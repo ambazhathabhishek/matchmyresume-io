@@ -270,8 +270,8 @@ function Index() {
               <p className="mm-subtle">Paste your text or upload a document.</p>
             </div>
             <p className="mm-panel-description mb-4">
-              Try the synthetic sample without uploading anything. Live analysis requires configured
-              protected access; it is disabled on the public portfolio.
+              Analyse your own documents, or try the synthetic sample without uploading anything.
+              Live requests are subject to server-side usage checks when enabled.
             </p>
             <details className="mm-privacy-panel">
               <summary>

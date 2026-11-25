@@ -17,7 +17,7 @@ export const extractFileText = createServerFn({ method: "POST" })
     return result.data;
   })
   .handler(async ({ data }) => {
-    const { configuredAiModel, aiBudget, publicAiError, aiServiceStatus, PERIMETER_HEADER } =
+    const { configuredAiModel, acquireAiCall, publicAiError, aiServiceStatus, PERIMETER_HEADER } =
       await import("./ai-policy.server");
     const { getRequestHeader } = await import("@tanstack/react-start/server");
     const unavailable = aiServiceStatus(process.env, {
@@ -26,9 +26,9 @@ export const extractFileText = createServerFn({ method: "POST" })
     });
     if (unavailable) return { ok: false as const, code: unavailable };
     const key = process.env.LOVABLE_API_KEY!;
-    let release: (() => void) | undefined;
+    let release: (() => Promise<void>) | undefined;
     try {
-      release = aiBudget.acquire();
+      release = await acquireAiCall(process.env, import.meta.env.PROD);
       const attachment =
         data.kind === "image"
           ? { type: "image_url", image_url: { url: data.dataUrl } }
@@ -57,6 +57,6 @@ export const extractFileText = createServerFn({ method: "POST" })
     } catch (error) {
       return { ok: false as const, code: publicAiError(error).message };
     } finally {
-      release?.();
+      await release?.();
     }
   });

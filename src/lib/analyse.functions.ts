@@ -10,7 +10,7 @@ export const analyseResume = createServerFn({ method: "POST" })
     return result.data;
   })
   .handler(async ({ data }) => {
-    const { configuredAiModel, aiBudget, publicAiError, aiServiceStatus, PERIMETER_HEADER } =
+    const { configuredAiModel, acquireAiCall, publicAiError, aiServiceStatus, PERIMETER_HEADER } =
       await import("./ai-policy.server");
     const { getRequestHeader } = await import("@tanstack/react-start/server");
     const unavailable = aiServiceStatus(process.env, {
@@ -27,7 +27,7 @@ export const analyseResume = createServerFn({ method: "POST" })
         configuredAiModel(process.env),
       );
       const analysis = await runAnalysis(data, async (_stage, schema, system, input) => {
-        const release = aiBudget.acquire();
+        const release = await acquireAiCall(process.env, import.meta.env.PROD);
         try {
           const result = await generateText({
             model,
@@ -41,7 +41,7 @@ export const analyseResume = createServerFn({ method: "POST" })
           });
           return result.output;
         } finally {
-          release();
+          await release();
         }
       });
       return { ok: true as const, analysis };

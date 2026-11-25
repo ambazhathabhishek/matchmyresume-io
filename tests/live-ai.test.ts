@@ -3,6 +3,7 @@ import test from "node:test";
 import { generateText, Output } from "ai";
 import { runAnalysis } from "../src/lib/ai-workflow.ts";
 import { createLovableAiGatewayProvider } from "../src/lib/ai-gateway.server.ts";
+import { reserveSharedAiBudget } from "../src/lib/shared-ai-budget.server.ts";
 import { configuredAiModel, publicAiError } from "../src/lib/ai-policy.server.ts";
 import { CATEGORIES } from "../src/lib/analysis-schema.ts";
 import { sourceUnits } from "../src/lib/evidence.ts";
@@ -25,18 +26,26 @@ test(
       const result = await runAnalysis(inputs, async (stage, schema, system, data) => {
         activeStage = stage;
         assert.ok(++calls <= 3);
-        return (
-          await generateText({
-            model,
-            system,
-            prompt: JSON.stringify(data),
-            output: Output.object({ schema }),
-            temperature: 0,
-            maxOutputTokens: 2500,
-            maxRetries: 0,
-            abortSignal: signal,
-          })
-        ).output;
+        const release =
+          process.env.AI_PROTECTION_MODE === "shared-budget"
+            ? await reserveSharedAiBudget(process.env)
+            : undefined;
+        try {
+          return (
+            await generateText({
+              model,
+              system,
+              prompt: JSON.stringify(data),
+              output: Output.object({ schema }),
+              temperature: 0,
+              maxOutputTokens: 2500,
+              maxRetries: 0,
+              abortSignal: signal,
+            })
+          ).output;
+        } finally {
+          await release?.();
+        }
       });
       assert.equal(calls, 3);
       assert.ok(result.skills.length >= 2, "Expected both synthetic job requirements");

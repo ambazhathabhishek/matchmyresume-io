@@ -1,8 +1,6 @@
-# Production AI enablement
+# Optional trusted-perimeter mode
 
-For the current free-plan portfolio release, use the [sample-first configuration](portfolio-release.md). None of the external controls below is asserted to be configured. Live production endpoints remain disabled. A managed key alone does not enable them.
-
-AI remains off by default. This change makes the two existing server functions conditionally enableable; it does not configure a perimeter, spending limit, hosting secret or public deployment.
+For the current limited public release, use [shared-budget live analysis](live-analysis.md). The settings below apply **only** to the optional `trusted-perimeter` mode. They are not required by `shared-budget`, and this repository does not claim they are configured.
 
 ## Reuse the existing integration
 

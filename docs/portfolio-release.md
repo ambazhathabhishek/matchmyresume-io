@@ -1,4 +1,6 @@
-# Limited portfolio release
+# Sample-only deployment option
+
+This document preserves the earlier sample-only deployment option. The app now also supports [live analysis with an atomic shared usage budget](live-analysis.md). Use that document for the current live-plus-sample configuration; the disabled settings below intentionally select sample-only operation.
 
 ## Selected configuration
 

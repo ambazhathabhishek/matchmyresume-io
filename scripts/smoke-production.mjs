@@ -11,7 +11,29 @@ process.env.LOVABLE_AI_MODEL = "google/synthetic-test-model";
 const secret = "synthetic_perimeter_secret_" + "a".repeat(40);
 const originalFetch = globalThis.fetch;
 let upstreamAttempts = 0;
+let quotaResult = 1;
+let quotaAttempts = 0;
+let quotaReleases = 0;
 globalThis.fetch = async (url, options) => {
+  if (new URL(String(url)).hostname === "synthetic-budget.upstash.io") {
+    assert.equal(new Headers(options?.headers).get("Lovable-API-Key"), null);
+    const command = JSON.parse(String(options?.body));
+    assert.equal(
+      new Headers(options?.headers).get("authorization"),
+      "Bearer synthetic-counter-token",
+    );
+    if (command[0] === "ZREM") {
+      quotaReleases++;
+      return Response.json({ result: 1 });
+    }
+    assert.equal(command[0], "EVAL");
+    quotaAttempts++;
+    return Response.json(
+      quotaResult === "unavailable"
+        ? { error: "synthetic store failure" }
+        : { result: quotaResult },
+    );
+  }
   assert.equal(new URL(String(url)).hostname, "ai.gateway.lovable.dev");
   assert.equal(new Headers(options?.headers).get("x-matchmyresume-perimeter"), null);
   assert.equal(JSON.parse(String(options?.body)).model, "google/synthetic-test-model");
@@ -81,6 +103,31 @@ try {
     assert.equal(upstreamAttempts, before);
     assert.ok((await invoke(secret)).includes("RATE_LIMIT"));
     assert.equal(upstreamAttempts, before + 1);
+    Object.assign(process.env, {
+      AI_PROTECTION_MODE: "shared-budget",
+      AI_BUDGET_REST_URL: "https://synthetic-budget.upstash.io",
+      AI_BUDGET_REST_TOKEN: "synthetic-counter-token",
+    });
+    delete process.env.AI_SPENDING_LIMIT_CONFIRMED;
+    delete process.env.AI_PERIMETER_SECRET;
+    const beforeShared = upstreamAttempts;
+    quotaResult = 1;
+    assert.ok((await invoke()).includes("RATE_LIMIT")); // Mocked Lovable 429 after reservation.
+    assert.equal(upstreamAttempts, beforeShared + 1);
+    assert.ok(quotaReleases > 0);
+    quotaResult = 0;
+    assert.ok((await invoke()).includes("RATE_LIMIT"));
+    assert.equal(upstreamAttempts, beforeShared + 1);
+    quotaResult = "unavailable";
+    assert.ok((await invoke()).includes("SERVICE_UNAVAILABLE"));
+    assert.equal(upstreamAttempts, beforeShared + 1);
+    assert.ok(quotaAttempts >= 3);
+    delete process.env.AI_BUDGET_REST_TOKEN;
+    assert.ok((await invoke()).includes("PRODUCTION_AI_DISABLED"));
+    assert.equal(upstreamAttempts, beforeShared + 1);
+    console.log(
+      `PASS built worker: ${operation} shared quota reserves before provider, denies exhausted/unavailable counters and missing configuration`,
+    );
     console.log(
       `PASS built worker: ${operation} defaults off; direct requests denied; trusted perimeter permits a mocked call and handles 429 safely`,
     );

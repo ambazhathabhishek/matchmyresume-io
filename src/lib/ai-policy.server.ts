@@ -1,4 +1,5 @@
 import { timingSafeEqual } from "node:crypto";
+import { sharedBudgetConfig, reserveSharedAiBudget } from "./shared-ai-budget.server.ts";
 export const AI_MODEL = "google/gemini-3.6-flash";
 // Use the gateway's exact API model ID, not its human-readable dashboard label.
 export function configuredAiModel(environment: Record<string, string | undefined>) {
@@ -13,24 +14,28 @@ export function aiServiceStatus(
   request: { production?: boolean; perimeterToken?: string } = {},
 ) {
   if (request.production || environment.NODE_ENV === "production") {
-    // Operators must verify these controls at the perimeter and provider before opting in.
-    // No browser-supplied feature flag can enable production access.
-    if (
-      environment.AI_PRODUCTION_ENABLED !== "true" ||
-      environment.AI_PROTECTION_MODE !== "trusted-perimeter" ||
-      environment.AI_SPENDING_LIMIT_CONFIRMED !== "true"
-    )
-      return "PRODUCTION_AI_DISABLED";
-    const secret = environment.AI_PERIMETER_SECRET;
-    if (!secret || !/^[A-Za-z0-9_-]{43,128}$/.test(secret)) return "PRODUCTION_AI_DISABLED";
-    const supplied = request.perimeterToken;
-    if (
-      !supplied ||
-      !/^[A-Za-z0-9_-]{43,128}$/.test(supplied) ||
-      supplied.length !== secret.length ||
-      !timingSafeEqual(Buffer.from(supplied), Buffer.from(secret))
-    )
-      return "AI_ACCESS_DENIED";
+    // Explicit server-side opt-in plus a configured access/usage policy.
+    // Browser-supplied flags and credentials cannot enable production access.
+    if (environment.AI_PRODUCTION_ENABLED !== "true") return "PRODUCTION_AI_DISABLED";
+    if (environment.AI_PROTECTION_MODE === "shared-budget") {
+      if (!sharedBudgetConfig(environment)) return "PRODUCTION_AI_DISABLED";
+    } else {
+      if (
+        environment.AI_PROTECTION_MODE !== "trusted-perimeter" ||
+        environment.AI_SPENDING_LIMIT_CONFIRMED !== "true"
+      )
+        return "PRODUCTION_AI_DISABLED";
+      const secret = environment.AI_PERIMETER_SECRET;
+      if (!secret || !/^[A-Za-z0-9_-]{43,128}$/.test(secret)) return "PRODUCTION_AI_DISABLED";
+      const supplied = request.perimeterToken;
+      if (
+        !supplied ||
+        !/^[A-Za-z0-9_-]{43,128}$/.test(supplied) ||
+        supplied.length !== secret.length ||
+        !timingSafeEqual(Buffer.from(supplied), Buffer.from(secret))
+      )
+        return "AI_ACCESS_DENIED";
+    }
   }
   if (!environment.LOVABLE_API_KEY) return "SERVICE_UNAVAILABLE";
   try {
@@ -42,7 +47,10 @@ export function aiServiceStatus(
 }
 
 export function publicAiError(error: unknown): Error {
-  if (error instanceof Error && ["RATE_LIMIT", "DOCUMENT_COMPLEXITY"].includes(error.message))
+  if (
+    error instanceof Error &&
+    ["RATE_LIMIT", "DOCUMENT_COMPLEXITY", "SERVICE_UNAVAILABLE"].includes(error.message)
+  )
     return new Error(error.message);
   const e = error as { statusCode?: number; status?: number; name?: string } | null;
   const status = e?.statusCode ?? e?.status;
@@ -53,7 +61,7 @@ export function publicAiError(error: unknown): Error {
 }
 
 // Shared demo budget per server instance. No user identifiers or document content retained.
-// Production needs an edge/durable quota and provider spending cap; see README.
+// Secondary safeguard; shared-budget mode also reserves atomic quota across instances.
 export function createAiBudget(now = () => Date.now()) {
   let active = 0;
   let attempts: number[] = [];
@@ -80,3 +88,29 @@ export function createAiBudget(now = () => Date.now()) {
   };
 }
 export const aiBudget = createAiBudget();
+
+// All production shared-budget calls reserve durable quota BEFORE contacting Lovable.
+export async function acquireAiCall(
+  environment: Record<string, string | undefined>,
+  production: boolean,
+) {
+  const releaseLocal = aiBudget.acquire();
+  let releaseShared: (() => Promise<void>) | undefined;
+  try {
+    if (
+      (production || environment.NODE_ENV === "production") &&
+      environment.AI_PROTECTION_MODE === "shared-budget"
+    )
+      releaseShared = await reserveSharedAiBudget(environment);
+  } catch (error) {
+    releaseLocal();
+    throw error;
+  }
+  return async () => {
+    try {
+      await releaseShared?.();
+    } finally {
+      releaseLocal();
+    }
+  };
+}

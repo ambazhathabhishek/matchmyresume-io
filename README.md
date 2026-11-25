@@ -4,7 +4,7 @@ A focused resume/job comparison tool using React 19, TanStack Start and Lovable'
 
 ## Portfolio release
 
-The public release offers an explicit **synthetic sample analysis** without AI calls at `/results?sample=true`. It never assesses visitor inputs or replaces a failed live response. Production live AI remains disabled until its existing external safeguards are actually configured. See [Limited portfolio release](docs/portfolio-release.md) for exact configuration, live-test status and approval/publication steps.
+The public app retains its explicit **synthetic sample analysis** at `/results?sample=true`. Live analysis can be enabled with an atomic shared usage budget, without a paid Lovable upgrade or a browser credential. See [Live analysis configuration](docs/live-analysis.md) for the required Redis REST bindings, quotas, live-test requirements and activation steps. It remains off until those server settings are configured.
 
 ## Development and checks
 
@@ -24,7 +24,7 @@ npm run test:e2e
 
 For installed system Chromium, use `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/usr/bin/chromium npm run test:e2e`. Browser tests start a separate server on port 5174 with its key empty. Mocked successful RPC responses are explicitly synthetic. CI runs install, High/Critical dependency auditing, types, lint, unit/integration tests, build, built-worker smoke checks and browser tests. Six existing React Refresh warnings remain in shared UI components.
 
-Configure `LOVABLE_API_KEY` securely in environment settings for **local development only**. Never paste a key into chat, put it in source or browser storage, prefix it `VITE_`, or include its value in diagnostics. It is sent in the server-side `Lovable-API-Key` header only to `https://ai.gateway.lovable.dev`. No real credential is required for ordinary tests.
+Configure `LOVABLE_API_KEY` securely in environment settings for local development or the approved server runtime. Never paste a key into chat, put it in source or browser storage, prefix it `VITE_`, or include its value in diagnostics. It is sent in the server-side `Lovable-API-Key` header only to `https://ai.gateway.lovable.dev`. No real credential is required for ordinary tests.
 
 ## Requirement coverage and score
 
@@ -60,11 +60,11 @@ Existing protections remain: 3 MiB upload limit, extension/MIME/kind/base64/sign
 
 ## Production access and costs: off by default
 
-Production AI is disabled unless explicitly opted in behind a trusted, rate-limited perimeter and confirmed provider spending controls. Both endpoints require a server-to-server perimeter marker checked against a securely bound secret; direct-origin requests without it are denied. No protection settings are activated by this repository, and no client-supplied flag can enable access. The flags attest to operator-verified external settings; they do not inspect WAF or billing configuration.
+Production AI requires explicit server-side enablement. The recommended `shared-budget` mode enforces an atomic quota across replicas via a dedicated Upstash Redis REST store: 60 upstream attempts per rolling day, 10 per ten minutes and two active calls. Every analysis stage and file transcription reserves quota before contacting the existing Lovable gateway. Store failure denies access; there is no process-local fallback. No provider-spending or trusted-perimeter attestation is required in this mode. These settings have not been provisioned by this repository.
 
-Follow [Production AI enablement](docs/production-ai.md) for exact settings, original-host bypass protection, bounded testing, Lovable synchronization/publication steps, and rollback. If the hosting/perimeter cannot meet those requirements, leave production AI disabled. No application accounts, subscriptions or database are added.
+Follow [Live analysis configuration](docs/live-analysis.md) for exact settings, limitations, protected testing and activation. The older [trusted-perimeter mode](docs/production-ai.md) remains available. No application accounts, subscriptions or new AI provider are introduced; the shared Redis store holds quota metadata only, not resumes. A request cap is not a hard currency spending cap or protection against denial of service.
 
-The shared in-memory budget remains a secondary safeguard: two concurrent upstream operations, ten attempts per ten minutes, sixty per day per instance. Each analysis stage consumes an attempt. Retries are disabled; three stages share a 45-second deadline and output cap of 6,000 tokens per stage. Extraction has a 30-second deadline. Restarts/replicas reset or multiply this budget, so durable limits and provider hard spending controls must be enforced externally.
+The in-memory budget remains a secondary safeguard. Three analysis stages share a 45-second deadline, no retries and a 6,000-output-token cap per stage; extraction has a 30-second provider deadline. The sample is always optional and works without these services.
 
 ## Verification and live testing
 
