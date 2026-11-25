@@ -102,7 +102,7 @@ test("production AI stays disabled even if a key is present", () => {
   );
 });
 
-test("production enablement fails closed unless every operational requirement is configured", () => {
+test("trusted-perimeter enablement fails closed unless every operational requirement is configured", () => {
   const configured = {
     NODE_ENV: "production",
     LOVABLE_API_KEY: "synthetic-test-key",
@@ -146,5 +146,31 @@ test("production enablement fails closed unless every operational requirement is
       { perimeterToken: configured.AI_PERIMETER_SECRET },
     ),
     "SERVICE_UNAVAILABLE",
+  );
+});
+
+test("portfolio-demo requires deliberate server opt-in and a gateway key without false protection attestations", () => {
+  const demo = {
+    NODE_ENV: "production",
+    AI_PRODUCTION_ENABLED: "true",
+    AI_PROTECTION_MODE: "portfolio-demo",
+    LOVABLE_API_KEY: "synthetic-test-key",
+  };
+  assert.equal(aiServiceStatus(demo), null);
+  assert.equal(aiServiceStatus({ ...demo, NODE_ENV: "development" }, { production: true }), null);
+  for (const setting of ["AI_PRODUCTION_ENABLED", "AI_PROTECTION_MODE"])
+    for (const value of [undefined, "", "false", "TRUE", "unknown"])
+      assert.equal(aiServiceStatus({ ...demo, [setting]: value }), "PRODUCTION_AI_DISABLED");
+  assert.equal(aiServiceStatus({ ...demo, LOVABLE_API_KEY: "" }), "SERVICE_UNAVAILABLE");
+  assert.equal(
+    aiServiceStatus({ ...demo, LOVABLE_AI_MODEL: "invalid model" }),
+    "SERVICE_UNAVAILABLE",
+  );
+  assert.equal(
+    aiServiceStatus(
+      { ...demo, AI_PRODUCTION_ENABLED: "false" },
+      { perimeterToken: "a".repeat(64) },
+    ),
+    "PRODUCTION_AI_DISABLED",
   );
 });
