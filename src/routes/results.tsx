@@ -2,7 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { ArrowLeft, Check, Copy } from "lucide-react";
 import type { Analysis } from "@/lib/analysis-schema";
-import { tabStorage, clearSession, readSession } from "@/lib/session";
+import { useSession } from "@/lib/session-context";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 
@@ -26,22 +26,13 @@ export const Route = createFileRoute("/results")({
 });
 
 function Results() {
-  const [data, setData] = useState<Analysis | null>(null);
+  const { session, update, clear } = useSession();
+  const data = session.analysis;
+  const confirmed = session.requirementsConfirmed;
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
-    const session = readSession(tabStorage());
-    setData(session?.analysis ?? null);
     setReady(true);
-    if (!session) return;
-    const timer = setTimeout(
-      () => {
-        clearSession(tabStorage());
-        setData(null);
-      },
-      Math.max(0, session.expires - Date.now()),
-    );
-    return () => clearTimeout(timer);
   }, []);
 
   if (!ready)
@@ -88,8 +79,7 @@ function Results() {
           size="sm"
           variant="ghost"
           onClick={() => {
-            clearSession(tabStorage());
-            setData(null);
+            clear();
           }}
         >
           Clear session
@@ -98,19 +88,76 @@ function Results() {
       <main className="mx-auto max-w-6xl space-y-6 px-4 py-8 sm:space-y-8 sm:px-6 sm:py-10">
         <Section>
           <div className="flex flex-col items-center gap-6 p-5 text-center sm:p-8 md:flex-row md:items-center md:gap-12 md:text-left">
-            <Dial score={Math.round(data.matchScore)} />
+            {confirmed && data.matchScore !== null ? (
+              <Dial score={data.matchScore} />
+            ) : (
+              <div className="rounded-lg border border-border p-5 text-sm text-muted-foreground">
+                {data.matchScore === null ? "Score withheld" : "Review required"}
+              </div>
+            )}
             <div className="min-w-0 max-w-xl">
               <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
                 Verdict
               </p>
               <h1 className="mt-1 text-xl font-semibold tracking-tight text-foreground sm:text-2xl">
-                {data.verdict}
+                {confirmed && data.matchScore !== null
+                  ? `${data.matchScore}% alignment with reviewed requirements`
+                  : data.verdict}
               </h1>
               <p className="mt-3 text-sm leading-relaxed text-muted-foreground">{data.summary}</p>
             </div>
           </div>
         </Section>
 
+        <Section title="Review job-requirement coverage">
+          <div className="space-y-4 px-4 pb-5 text-sm sm:px-6">
+            <p className="text-muted-foreground">
+              Every job source unit is listed below, including context excluded from the score.
+              Check for omitted requirements, incorrect priorities, and ambiguous matches. If
+              anything is wrong, use Edit inputs to clarify the job or resume and analyse again.
+              Source accounting and AI review cannot prove completeness.
+            </p>
+            {data.warnings.map((warning, index) => (
+              <p role="alert" key={index} className="text-destructive">
+                {warning}
+              </p>
+            ))}
+            <details>
+              <summary className="cursor-pointer font-medium">
+                Inspect all {data.coverage.length} job source units
+              </summary>
+              <ul className="mt-3 space-y-3">
+                {data.coverage.map((unit) => (
+                  <li key={unit.id} className="rounded-md border border-border p-3">
+                    <p className="text-xs font-medium uppercase text-muted-foreground">
+                      {unit.id} · {unit.kind}
+                    </p>
+                    <blockquote className="mt-1 whitespace-pre-wrap">{unit.text}</blockquote>
+                  </li>
+                ))}
+              </ul>
+            </details>
+            <label className="flex items-start gap-3">
+              <input
+                type="checkbox"
+                className="mt-1 accent-primary"
+                checked={confirmed}
+                disabled={data.matchScore === null}
+                onChange={(event) => update({ requirementsConfirmed: event.target.checked })}
+              />
+              <span>
+                I reviewed all extracted requirements, excluded context, priorities and evidence
+                below. They represent this job accurately enough to show an alignment estimate.
+              </span>
+            </label>
+            {data.matchScore === null && (
+              <p className="text-muted-foreground">
+                Incomplete or uncertain extraction cannot receive a score. Edit the source text and
+                analyse again; the review checkbox cannot override this restriction.
+              </p>
+            )}
+          </div>
+        </Section>
         <Section title="How this score works">
           <div className="space-y-4 px-4 pb-5 text-sm text-muted-foreground sm:px-6">
             <p>
@@ -119,11 +166,12 @@ function Results() {
               source text, not the relevance of the AI judgment. Review every row.
             </p>
             <p>
-              Rubric {data.rubricVersion}: strong = 1, partial = 0.5, missing = 0. Required criteria
-              have weight 1 and preferred criteria 0.25 within each category. Categories without
-              extracted criteria are excluded and remaining category weights are normalized.
-              Arithmetic is deterministic for the same assessed criteria. Completeness is not
-              guaranteed.
+              Rubric {data.rubricVersion}: strong = 1, partial = 0.5, missing or uncertain = 0.
+              Required criteria have weight 1 and preferred criteria 0.25 within each category.
+              After all source units are accounted for and you confirm coverage, categories with no
+              applicable extracted requirements are excluded and remaining weights are normalized.
+              Any extraction warning withholds the score. Arithmetic is deterministic for the same
+              assessed criteria. Completeness is not guaranteed.
             </p>
             <ul className="grid gap-2 sm:grid-cols-2">
               {data.breakdown.map((row) => (
@@ -131,9 +179,11 @@ function Results() {
                   <span className="font-medium text-foreground">{row.category}</span> · {row.weight}
                   % base weight
                   <br />
-                  {row.score === null
-                    ? "Not assessed — no criteria extracted"
-                    : `${Math.round(row.score)}% · ${row.count} criteria`}
+                  {!confirmed
+                    ? `${row.count} criteria · awaiting your review`
+                    : row.score === null
+                      ? "No applicable extracted criteria"
+                      : `${Math.round(row.score)}% · ${row.count} criteria`}
                 </li>
               ))}
             </ul>
@@ -161,15 +211,18 @@ function Results() {
               <tbody>
                 {data.skills.map((s, i) => (
                   <tr key={i} className="border-b border-border last:border-0">
-                    <td className="px-4 py-4 sm:px-6 font-medium text-foreground">{s.skill}</td>
+                    <td className="px-4 py-4 sm:px-6 font-medium text-foreground">{s.keyword}</td>
                     <td className="px-4 py-4 sm:px-6 text-muted-foreground">
-                      {s.requiredLevel}
+                      {s.priority === "required" ? "Required" : "Preferred"}
                       <blockquote className="mt-2 text-xs leading-relaxed">
                         “{s.jobQuote}”
                       </blockquote>
                     </td>
                     <td className="px-4 py-4 sm:px-6 text-muted-foreground">
-                      {s.resumeQuote ? `“${s.resumeQuote}”` : s.resumeEvidence}
+                      {s.resumeQuote ? `“${s.resumeQuote}”` : "No supporting evidence identified."}
+                      {s.evidenceWarning && (
+                        <p className="mt-2 text-xs text-destructive">{s.evidenceWarning}</p>
+                      )}
                     </td>
                     <td className="px-4 py-4 sm:px-6">
                       <StatusChip status={s.status} />
@@ -199,22 +252,24 @@ function Results() {
           </div>
         </Section>
 
-        <Section title="Bullet formatting">
+        <Section title="Suggested bullet improvements">
           <div className="divide-y divide-border">
             <p className="px-4 py-4 text-sm text-muted-foreground sm:px-6">
-              Formatting only. Original wording, responsibility and achievements are preserved; no
-              new qualifications are generated.
+              Suggestions aim to improve clarity and professional wording while preserving your
+              facts. Review ownership, qualifications, negations and metrics; automated checks do
+              not guarantee accuracy. Copy a suggestion only after reviewing it.
             </p>
             {data.bulletRewrites.length === 0 && (
               <p className="px-4 pb-4 text-sm text-muted-foreground sm:px-6">
-                No bulleted lines to format. Keep your original wording.
+                No supported bullet improvements were returned. Ambiguous or unsupported suggestions
+                are withheld; your original resume is unchanged.
               </p>
             )}
             {data.bulletRewrites.map((b, i) => (
               <div key={i} className="grid gap-4 px-4 py-5 sm:px-6 sm:py-6 md:grid-cols-2">
                 <div>
                   <p className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
-                    Before
+                    Original
                   </p>
                   <p className="mt-2 whitespace-pre-wrap text-sm leading-relaxed text-muted-foreground">
                     {b.before}
@@ -222,10 +277,13 @@ function Results() {
                 </div>
                 <div className="rounded-md border border-primary/25 bg-accent p-4">
                   <p className="text-[11px] font-medium uppercase tracking-wider text-accent-foreground">
-                    After
+                    Suggested
                   </p>
                   <p className="mt-2 text-sm leading-relaxed text-foreground">{b.after}</p>
                   <p className="mt-3 text-xs text-muted-foreground">{b.why}</p>
+                  <div className="mt-3">
+                    <CopyButton text={b.after} />
+                  </div>
                 </div>
               </div>
             ))}
@@ -233,17 +291,52 @@ function Results() {
         </Section>
 
         <Section
-          title="Cover-letter starting point"
+          title="Tailored cover-letter draft"
           action={data.coverLetter ? <CopyButton text={data.coverLetter} /> : undefined}
         >
           <p className="px-4 pb-4 text-sm text-muted-foreground sm:px-6">
-            This template uses verbatim resume excerpts, not AI-generated experience. Select
-            appropriate excerpts, personalize the greeting and sign-off, and review before sending.
+            This AI-assisted draft emphasizes supported resume facts relevant to the job. Review
+            each statement against the original sources below, personalize the sign-off, and verify
+            facts before sending. Automated safeguards can miss errors.
           </p>
           <p className="whitespace-pre-wrap px-4 pb-5 sm:px-6 sm:pb-6 text-sm leading-7 text-foreground">
             {data.coverLetter ||
               "No supporting evidence was found for a draft. Start from your own verified experience."}
           </p>
+          {data.coverLetterSources.length > 0 && (
+            <details className="px-4 pb-5 text-sm sm:px-6">
+              <summary className="cursor-pointer font-medium">
+                Compare draft paragraphs with original evidence
+              </summary>
+              <div className="mt-3 space-y-4">
+                {data.coverLetterSources.map((paragraph, index) => (
+                  <div key={index} className="rounded-md border border-border p-3">
+                    <p className="font-medium">Suggested paragraph {index + 1}</p>
+                    <p className="mt-2">{paragraph.text}</p>
+                    <p className="mt-3 text-xs uppercase text-muted-foreground">
+                      Original resume evidence
+                    </p>
+                    {paragraph.resumeQuotes.map((quote, index) => (
+                      <blockquote key={index} className="mt-1 whitespace-pre-wrap">
+                        “{quote}”
+                      </blockquote>
+                    ))}
+                    <p className="mt-3 text-xs uppercase text-muted-foreground">Job context</p>
+                    {paragraph.jobQuotes.map((quote, index) => (
+                      <blockquote key={index} className="mt-1">
+                        “{quote}”
+                      </blockquote>
+                    ))}
+                  </div>
+                ))}
+              </div>
+            </details>
+          )}
+          {data.writingWarnings.map((warning, index) => (
+            <p key={index} className="px-4 pb-3 text-sm text-muted-foreground sm:px-6">
+              {warning}
+            </p>
+          ))}
         </Section>
       </main>
     </div>
@@ -272,11 +365,12 @@ function Section({
   );
 }
 
-function StatusChip({ status }: { status: "strong" | "partial" | "missing" }) {
+function StatusChip({ status }: { status: "strong" | "partial" | "missing" | "uncertain" }) {
   const map = {
     strong: "bg-accent text-accent-foreground",
     partial: "bg-warn-soft text-warn-soft-foreground",
     missing: "bg-danger-soft text-danger-soft-foreground",
+    uncertain: "bg-warn-soft text-warn-soft-foreground",
   } as const;
   return (
     <span className={`rounded-full px-2.5 py-1 text-xs font-medium capitalize ${map[status]}`}>

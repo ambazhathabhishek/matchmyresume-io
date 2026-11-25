@@ -12,7 +12,9 @@
     "format": "prettier --write .",
     "test": "node --experimental-strip-types --test tests/*.test.ts",
     "typecheck": "tsc --noEmit",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "test:live": "MATCHMYRESUME_LIVE_TEST=1 node --experimental-strip-types --test tests/live-ai.test.ts",
+    "test:production": "node scripts/smoke-production.mjs"
   },
   "dependencies": {
     "@ai-sdk/openai-compatible": "^3.0.16",

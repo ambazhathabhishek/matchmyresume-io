@@ -17,9 +17,15 @@ export const extractFileText = createServerFn({ method: "POST" })
     return result.data;
   })
   .handler(async ({ data }) => {
-    const { AI_MODEL, aiBudget, publicAiError } = await import("./ai-policy.server");
-    const key = process.env.LOVABLE_API_KEY;
-    if (!key) return { ok: false as const, code: "SERVICE_UNAVAILABLE" };
+    const { AI_MODEL, aiBudget, publicAiError, aiServiceStatus, PERIMETER_HEADER } =
+      await import("./ai-policy.server");
+    const { getRequestHeader } = await import("@tanstack/react-start/server");
+    const unavailable = aiServiceStatus(process.env, {
+      production: import.meta.env.PROD,
+      perimeterToken: getRequestHeader(PERIMETER_HEADER),
+    });
+    if (unavailable) return { ok: false as const, code: unavailable };
+    const key = process.env.LOVABLE_API_KEY!;
     let release: (() => void) | undefined;
     try {
       release = aiBudget.acquire();

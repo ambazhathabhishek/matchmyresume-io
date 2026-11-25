@@ -5,7 +5,7 @@ import { ArrowRight, FileText, Loader2, Briefcase, Upload } from "lucide-react";
 import { analyseResume } from "@/lib/analyse.functions";
 import { extractFileText } from "@/lib/extract.functions";
 import { AnalysisInput, MAX_FILE_BYTES, MAX_TEXT_LENGTH, validateFile } from "@/lib/input-schema";
-import { tabStorage, clearSession, readSession, saveSession, SESSION_TTL } from "@/lib/session";
+import { useSession } from "@/lib/session-context";
 import { errorMessage } from "@/lib/client-errors";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -18,7 +18,7 @@ export const Route = createFileRoute("/")({
       {
         name: "description",
         content:
-          "Compare your resume with job requirements, review source evidence and improve formatting without invented experience.",
+          "Compare your resume with job requirements, review source evidence and improve wording while preserving your experience.",
       },
     ],
   }),
@@ -29,8 +29,11 @@ function Index() {
   const navigate = useNavigate();
   const analyse = useServerFn(analyseResume);
   const extract = useServerFn(extractFileText);
-  const [resume, setResume] = useState("");
-  const [job, setJob] = useState("");
+  const { session, update, clear } = useSession();
+  const { resume, job } = session;
+  const setResume = (resume: string) =>
+    update({ resume, analysis: null, requirementsConfirmed: false });
+  const setJob = (job: string) => update({ job, analysis: null, requirementsConfirmed: false });
   const [busy, setBusy] = useState<"analysis" | "Resume" | "Job description" | null>(null);
   const [hydrated, setHydrated] = useState(false);
   const [consent, setConsent] = useState(false);
@@ -41,18 +44,8 @@ function Index() {
   useEffect(() => {
     alive.current = true;
     setHydrated(true);
-    const session = readSession(tabStorage());
-    if (session) {
-      setResume(session.inputs.resume);
-      setJob(session.inputs.job);
-    }
-    const timer = setTimeout(
-      () => clearSession(tabStorage()),
-      session ? session.expires - Date.now() : SESSION_TTL,
-    );
     return () => {
       alive.current = false;
-      clearTimeout(timer);
       cancelWorker.current?.();
     };
   }, []);
@@ -143,19 +136,12 @@ function Index() {
     locked.current = true;
     setBusy("analysis");
     setError("");
-    clearSession(tabStorage());
+    update({ analysis: null, requirementsConfirmed: false });
     try {
       const result = await analyse({ data: input.data });
       if (!alive.current) return;
       if (!result.ok) throw new Error(result.code);
-      try {
-        saveSession(tabStorage(), input.data, result.analysis);
-      } catch {
-        setError(
-          "Browser storage is unavailable. Enable tab storage to view results; your inputs are still here.",
-        );
-        return;
-      }
+      update({ analysis: result.analysis, requirementsConfirmed: false });
       await navigate({ to: "/results" });
     } catch (err) {
       if (alive.current) setError(errorMessage(err));
@@ -177,9 +163,7 @@ function Index() {
             size="sm"
             disabled={!hydrated || !!busy}
             onClick={() => {
-              clearSession(tabStorage());
-              setResume("");
-              setJob("");
+              clear();
               setConsent(false);
               setError("");
             }}
@@ -196,9 +180,9 @@ function Index() {
           See how your resume aligns with the job.
         </h1>
         <p className="mt-3 max-w-2xl text-sm leading-relaxed text-muted-foreground">
-          Compare requirements with quoted evidence. Get an explained alignment score, formatting
-          suggestions and a source-based cover-letter draft. This is an AI-assisted review, not an
-          ATS test or hiring prediction.
+          Compare requirements with quoted evidence. Get an explained alignment score, suggested
+          bullet improvements and a tailored cover-letter draft. This is an AI-assisted review, not
+          an ATS test or hiring prediction.
         </p>
         <details className="mt-6 rounded-lg border border-border bg-card p-4 text-sm text-muted-foreground">
           <summary className="cursor-pointer font-medium text-foreground">
@@ -214,9 +198,11 @@ function Index() {
             information.
           </p>
           <p className="mt-3">
-            Inputs and results are kept in this tab’s session storage for up to 30 minutes, cleared
-            while the app is open or on your next visit after expiry. “Clear session” removes this
-            app’s stored data. It cannot delete provider copies.
+            Inputs and results stay in this page’s application memory while you move between inputs
+            and results. We do not save them in browser storage. Refreshing, closing the page, or 30
+            minutes without changes clears the active session. “Clear session” also removes this
+            app’s legacy stored data. It cannot delete provider copies. No automated safeguard
+            guarantees factual accuracy; review every suggestion before use.
           </p>
         </details>
         <label className="mt-4 flex items-start gap-3 text-sm">
@@ -284,7 +270,7 @@ function Index() {
           <p role="status" aria-live="polite" className="text-xs text-muted-foreground">
             {busy
               ? busy === "analysis"
-                ? "Checking evidence. This may take up to 45 seconds."
+                ? "Extracting requirements, checking evidence and reviewing writing. This may take up to 45 seconds."
                 : "Extracting text. Please wait before analysing."
               : "20–30,000 characters per document · PDF, DOCX or image up to 3 MB"}
           </p>

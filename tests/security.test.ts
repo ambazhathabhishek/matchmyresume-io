@@ -7,7 +7,7 @@ import {
   MAX_REQUEST_BYTES,
   validateFile,
 } from "../src/lib/input-schema.ts";
-import { createAiBudget, publicAiError } from "../src/lib/ai-policy.server.ts";
+import { createAiBudget, publicAiError, aiServiceStatus } from "../src/lib/ai-policy.server.ts";
 import { limitRequest } from "../src/lib/request-limit.ts";
 import { describeError } from "../src/lib/error-capture.ts";
 
@@ -88,4 +88,63 @@ test("public errors and diagnostics never include raw secrets, prompts or causes
   assert.equal(publicAiError({ name: "TimeoutError" }).message, "TIMEOUT");
   assert.equal(publicAiError({ status: 402 }).message, "NO_CREDITS");
   assert.equal(describeError(raw), "Application error (details redacted)");
+});
+
+test("production AI stays disabled even if a key is present", () => {
+  assert.equal(
+    aiServiceStatus({ NODE_ENV: "production", LOVABLE_API_KEY: "synthetic-test-key" }),
+    "PRODUCTION_AI_DISABLED",
+  );
+  assert.equal(aiServiceStatus({ NODE_ENV: "development" }), "SERVICE_UNAVAILABLE");
+  assert.equal(
+    aiServiceStatus({ NODE_ENV: "development", LOVABLE_API_KEY: "synthetic-test-key" }),
+    null,
+  );
+});
+
+test("production enablement fails closed unless every operational requirement is configured", () => {
+  const configured = {
+    NODE_ENV: "production",
+    LOVABLE_API_KEY: "synthetic-test-key",
+    AI_PRODUCTION_ENABLED: "true",
+    AI_PROTECTION_MODE: "trusted-perimeter",
+    AI_SPENDING_LIMIT_CONFIRMED: "true",
+    AI_PERIMETER_SECRET: "a".repeat(64),
+  };
+  assert.equal(
+    aiServiceStatus(configured, { perimeterToken: configured.AI_PERIMETER_SECRET }),
+    null,
+  );
+  for (const name of [
+    "AI_PRODUCTION_ENABLED",
+    "AI_PROTECTION_MODE",
+    "AI_SPENDING_LIMIT_CONFIRMED",
+    "AI_PERIMETER_SECRET",
+  ]) {
+    assert.equal(
+      aiServiceStatus(
+        { ...configured, [name]: "" },
+        { perimeterToken: configured.AI_PERIMETER_SECRET },
+      ),
+      "PRODUCTION_AI_DISABLED",
+    );
+  }
+  assert.equal(
+    aiServiceStatus({ ...configured, AI_PERIMETER_SECRET: "short" }, { perimeterToken: "short" }),
+    "PRODUCTION_AI_DISABLED",
+  );
+  for (const perimeterToken of [undefined, "b".repeat(64), "a".repeat(63), "é".repeat(64)]) {
+    assert.equal(aiServiceStatus(configured, { perimeterToken }), "AI_ACCESS_DENIED");
+  }
+  assert.equal(
+    aiServiceStatus({ ...configured, NODE_ENV: "development" }, { production: true }),
+    "AI_ACCESS_DENIED",
+  );
+  assert.equal(
+    aiServiceStatus(
+      { ...configured, LOVABLE_API_KEY: "" },
+      { perimeterToken: configured.AI_PERIMETER_SECRET },
+    ),
+    "SERVICE_UNAVAILABLE",
+  );
 });

@@ -2,20 +2,18 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { generateText, Output } from "ai";
 import { createLovableAiGatewayProvider } from "../src/lib/ai-gateway.server.ts";
-import { ModelAnalysisSchema } from "../src/lib/analysis-schema.ts";
-import { buildAnalysis } from "../src/lib/analysis.ts";
-import { AI_MODEL, AI_SYSTEM, publicAiError } from "../src/lib/ai-policy.server.ts";
+import { RequirementsSchema } from "../src/lib/analysis-schema.ts";
+import { prepareRequirements } from "../src/lib/analysis.ts";
+import { REQUIREMENTS_PROMPT } from "../src/lib/ai-workflow.ts";
+import { AI_MODEL, publicAiError } from "../src/lib/ai-policy.server.ts";
 const resume = "I have worked with Java for two years.";
 const job = "Java experience is required.";
 const fixture = {
-  criteria: [
+  units: [
     {
-      keyword: "Java",
-      jobQuote: job,
-      category: "skills",
-      priority: "required",
-      status: "strong",
-      resumeQuote: resume,
+      unitId: "j1",
+      kind: "requirement",
+      criteria: [{ keyword: "Java", category: "skills", priority: "required" }],
     },
   ],
 };
@@ -48,13 +46,13 @@ test("the configured gateway supports the structured-output SDK path with a synt
   });
   const result = await generateText({
     model: gateway(AI_MODEL),
-    system: AI_SYSTEM,
+    system: REQUIREMENTS_PROMPT,
     prompt: JSON.stringify({ resume, job }),
-    output: Output.object({ schema: ModelAnalysisSchema }),
+    output: Output.object({ schema: RequirementsSchema }),
     maxRetries: 0,
   });
   assert.equal(calls, 1);
-  assert.equal(buildAnalysis(result.output, resume, job).matchScore, 100);
+  assert.equal(prepareRequirements(result.output, job).criteria[0].keyword, "Java");
 });
 test("malformed provider output fails validation instead of producing a score", async () => {
   const gateway = createLovableAiGatewayProvider("synthetic-test-key", async () =>
@@ -65,7 +63,7 @@ test("malformed provider output fails validation instead of producing a score", 
       await generateText({
         model: gateway(AI_MODEL),
         prompt: "Synthetic test",
-        output: Output.object({ schema: ModelAnalysisSchema }),
+        output: Output.object({ schema: RequirementsSchema }),
         maxRetries: 0,
       });
     } catch (error) {

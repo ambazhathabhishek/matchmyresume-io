@@ -1,8 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { generateText, Output } from "ai";
-import { ModelAnalysisSchema } from "./analysis-schema";
 import { AnalysisInput } from "./input-schema";
-import { buildAnalysis } from "./analysis";
+import { runAnalysis } from "./ai-workflow";
 
 export const analyseResume = createServerFn({ method: "POST" })
   .validator((input: unknown) => {
@@ -11,27 +10,52 @@ export const analyseResume = createServerFn({ method: "POST" })
     return result.data;
   })
   .handler(async ({ data }) => {
-    const { AI_MODEL, AI_SYSTEM, aiBudget, publicAiError } = await import("./ai-policy.server");
-    const key = process.env.LOVABLE_API_KEY;
-    if (!key) return { ok: false as const, code: "SERVICE_UNAVAILABLE" };
-    let release: (() => void) | undefined;
+    const { AI_MODEL, aiBudget, publicAiError, aiServiceStatus, PERIMETER_HEADER } =
+      await import("./ai-policy.server");
+    const { getRequestHeader } = await import("@tanstack/react-start/server");
+    const unavailable = aiServiceStatus(process.env, {
+      production: import.meta.env.PROD,
+      perimeterToken: getRequestHeader(PERIMETER_HEADER),
+    });
+    if (unavailable) return { ok: false as const, code: unavailable };
+    const requestId = crypto.randomUUID();
+    const started = Date.now();
+    const signal = AbortSignal.timeout(45_000);
     try {
-      release = aiBudget.acquire();
       const { createLovableAiGatewayProvider } = await import("./ai-gateway.server");
-      const result = await generateText({
-        model: createLovableAiGatewayProvider(key)(AI_MODEL),
-        system: AI_SYSTEM,
-        prompt: JSON.stringify(data),
-        output: Output.object({ schema: ModelAnalysisSchema }),
-        temperature: 0,
-        maxOutputTokens: 6000,
-        maxRetries: 1,
-        abortSignal: AbortSignal.timeout(45_000),
+      const model = createLovableAiGatewayProvider(process.env.LOVABLE_API_KEY!)(AI_MODEL);
+      const analysis = await runAnalysis(data, async (_stage, schema, system, input) => {
+        const release = aiBudget.acquire();
+        try {
+          const result = await generateText({
+            model,
+            system,
+            prompt: JSON.stringify(input),
+            output: Output.object({ schema }),
+            temperature: 0,
+            maxOutputTokens: 6000,
+            maxRetries: 0,
+            abortSignal: signal,
+          });
+          return result.output;
+        } finally {
+          release();
+        }
       });
-      return { ok: true as const, analysis: buildAnalysis(result.output, data.resume, data.job) };
+      return { ok: true as const, analysis };
     } catch (error) {
-      return { ok: false as const, code: publicAiError(error).message };
-    } finally {
-      release?.();
+      const code =
+        error instanceof Error && error.message === "RATE_LIMIT"
+          ? "RATE_LIMIT"
+          : publicAiError(signal.aborted ? signal.reason : error).message;
+      console.info(
+        JSON.stringify({
+          operation: "analysis",
+          requestId,
+          durationMs: Date.now() - started,
+          code,
+        }),
+      );
+      return { ok: false as const, code };
     }
   });
