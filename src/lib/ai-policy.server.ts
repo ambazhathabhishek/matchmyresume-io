@@ -1,5 +1,12 @@
 import { timingSafeEqual } from "node:crypto";
 export const AI_MODEL = "google/gemini-3.6-flash";
+// Use the gateway's exact API model ID, not its human-readable dashboard label.
+export function configuredAiModel(environment: Record<string, string | undefined>) {
+  const model = environment.LOVABLE_AI_MODEL ?? AI_MODEL;
+  if (!/^[a-z0-9][a-z0-9._-]{0,79}\/[a-z0-9][a-z0-9._-]{0,119}$/.test(model))
+    throw new Error("SERVICE_UNAVAILABLE");
+  return model;
+}
 export const PERIMETER_HEADER = "x-matchmyresume-perimeter";
 export function aiServiceStatus(
   environment: Record<string, string | undefined>,
@@ -26,6 +33,11 @@ export function aiServiceStatus(
       return "AI_ACCESS_DENIED";
   }
   if (!environment.LOVABLE_API_KEY) return "SERVICE_UNAVAILABLE";
+  try {
+    configuredAiModel(environment);
+  } catch {
+    return "SERVICE_UNAVAILABLE";
+  }
   return null;
 }
 

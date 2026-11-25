@@ -10,7 +10,7 @@ export const analyseResume = createServerFn({ method: "POST" })
     return result.data;
   })
   .handler(async ({ data }) => {
-    const { AI_MODEL, aiBudget, publicAiError, aiServiceStatus, PERIMETER_HEADER } =
+    const { configuredAiModel, aiBudget, publicAiError, aiServiceStatus, PERIMETER_HEADER } =
       await import("./ai-policy.server");
     const { getRequestHeader } = await import("@tanstack/react-start/server");
     const unavailable = aiServiceStatus(process.env, {
@@ -23,7 +23,9 @@ export const analyseResume = createServerFn({ method: "POST" })
     const signal = AbortSignal.timeout(45_000);
     try {
       const { createLovableAiGatewayProvider } = await import("./ai-gateway.server");
-      const model = createLovableAiGatewayProvider(process.env.LOVABLE_API_KEY!)(AI_MODEL);
+      const model = createLovableAiGatewayProvider(process.env.LOVABLE_API_KEY!)(
+        configuredAiModel(process.env),
+      );
       const analysis = await runAnalysis(data, async (_stage, schema, system, input) => {
         const release = aiBudget.acquire();
         try {

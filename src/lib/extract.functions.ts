@@ -17,7 +17,7 @@ export const extractFileText = createServerFn({ method: "POST" })
     return result.data;
   })
   .handler(async ({ data }) => {
-    const { AI_MODEL, aiBudget, publicAiError, aiServiceStatus, PERIMETER_HEADER } =
+    const { configuredAiModel, aiBudget, publicAiError, aiServiceStatus, PERIMETER_HEADER } =
       await import("./ai-policy.server");
     const { getRequestHeader } = await import("@tanstack/react-start/server");
     const unavailable = aiServiceStatus(process.env, {
@@ -38,7 +38,7 @@ export const extractFileText = createServerFn({ method: "POST" })
         headers: { "Content-Type": "application/json", "Lovable-API-Key": key },
         signal: AbortSignal.timeout(30_000),
         body: JSON.stringify({
-          model: AI_MODEL,
+          model: configuredAiModel(process.env),
           temperature: 0,
           max_tokens: 8000,
           messages: [

@@ -1,4 +1,4 @@
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useId, useRef, useState, type CSSProperties } from "react";
 import {
@@ -244,6 +244,13 @@ function Index() {
               >
                 Analyze your resume <ArrowRight size={15} aria-hidden="true" />
               </Button>
+              <div className="mt-3">
+                <Button asChild variant="outline" className="min-h-11">
+                  <Link to="/results" search={{ sample: true }}>
+                    Explore sample analysis
+                  </Link>
+                </Button>
+              </div>
               <p className="mm-hero-caption">
                 <ShieldCheck size={12} aria-hidden="true" />
                 Source-grounded insights. Every suggestion is yours to review.
@@ -262,6 +269,10 @@ function Index() {
               </div>
               <p className="mm-subtle">Paste your text or upload a document.</p>
             </div>
+            <p className="mm-panel-description mb-4">
+              Try the synthetic sample without uploading anything. Live analysis requires configured
+              protected access; it is disabled on the public portfolio.
+            </p>
             <details className="mm-privacy-panel">
               <summary>
                 <LockKeyhole size={13} aria-hidden="true" />
@@ -276,7 +287,8 @@ function Index() {
                   not need to share. This application does not intentionally save documents in a
                   server database. The gateway, model provider and hosting services may retain data
                   under their own policies; provider retention and training terms have not been
-                  verified. Do not submit confidential information.
+                  verified. Submitted content may appear in provider activity logs. Do not submit
+                  confidential information.
                 </p>
                 <p>
                   Inputs and results stay in this page’s application memory while you move between

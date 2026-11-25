@@ -22,8 +22,13 @@ import { ProductHeader, ProductFooter } from "@/components/workspace-shell";
 import { useSession } from "@/lib/session-context";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { sampleAnalysis, sampleInputs } from "@/lib/sample-analysis";
+
+const syntheticAnalysis = sampleAnalysis();
 
 export const Route = createFileRoute("/results")({
+  validateSearch: (search: Record<string, unknown>): { sample?: boolean } =>
+    search.sample === true || search.sample === "true" ? { sample: true } : {},
   head: () => ({
     meta: [
       { title: "Your match results — MatchMyResume" },
@@ -44,8 +49,10 @@ export const Route = createFileRoute("/results")({
 
 function Results() {
   const { session, update, clear } = useSession();
-  const data = session.analysis;
-  const confirmed = session.requirementsConfirmed;
+  const { sample } = Route.useSearch();
+  const [sampleConfirmed, setSampleConfirmed] = useState(false);
+  const data = sample ? syntheticAnalysis : session.analysis;
+  const confirmed = sample ? sampleConfirmed : session.requirementsConfirmed;
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
@@ -99,23 +106,51 @@ function Results() {
           <>
             <Link to="/" className="mm-back-link">
               <ArrowLeft size={13} aria-hidden="true" />
-              Edit inputs
+              {sample ? "Use your resume" : "Edit inputs"}
             </Link>
-            <Button
-              size="sm"
-              variant="ghost"
-              className="mm-quiet-button"
-              onClick={() => {
-                clear();
-              }}
-            >
-              <Trash2 size={13} aria-hidden="true" />
-              Clear session
-            </Button>
+            {!sample && (
+              <Button
+                size="sm"
+                variant="ghost"
+                className="mm-quiet-button"
+                onClick={() => {
+                  clear();
+                }}
+              >
+                <Trash2 size={13} aria-hidden="true" />
+                Clear session
+              </Button>
+            )}
           </>
         }
       />
       <main className="mm-results mm-container">
+        {sample && (
+          <aside className="mm-sample-banner mb-5" aria-label="Synthetic sample analysis">
+            <p className="font-medium">Synthetic sample — not a live AI result</p>
+            <p className="mm-panel-description mt-2">
+              This illustrative analysis uses fictional documents. It does not assess your resume,
+              send documents to AI or consume credits. Your active inputs remain unchanged. Review
+              the sample requirements below to reveal its alignment estimate.
+            </p>
+            <details className="mm-coverage-summary">
+              <summary>
+                Inspect the synthetic source documents
+                <ChevronDown className="mm-chevron" aria-hidden="true" />
+              </summary>
+              <div className="mm-comparison-grid mt-3">
+                <div className="mm-source-quote">
+                  <p className="mm-source-label">Synthetic resume</p>
+                  <p className="whitespace-pre-wrap">{sampleInputs.resume}</p>
+                </div>
+                <div className="mm-source-quote">
+                  <p className="mm-source-label">Synthetic job description</p>
+                  <p className="whitespace-pre-wrap">{sampleInputs.job}</p>
+                </div>
+              </div>
+            </details>
+          </aside>
+        )}
         <div className="mm-results-heading">
           <div>
             <p className="mm-eyebrow">
@@ -129,7 +164,7 @@ function Results() {
           </div>
           <span className="mm-results-meta">
             <LockKeyhole size={12} aria-hidden="true" />
-            Active session only
+            {sample ? "Synthetic sample" : "Active session only"}
           </span>
         </div>
         <div className="mm-dashboard-top">
@@ -254,7 +289,11 @@ function Results() {
                     type="checkbox"
                     checked={confirmed}
                     disabled={data.matchScore === null}
-                    onChange={(event) => update({ requirementsConfirmed: event.target.checked })}
+                    onChange={(event) =>
+                      sample
+                        ? setSampleConfirmed(event.target.checked)
+                        : update({ requirementsConfirmed: event.target.checked })
+                    }
                   />
                   <span>
                     I reviewed all extracted requirements, excluded context, priorities and evidence

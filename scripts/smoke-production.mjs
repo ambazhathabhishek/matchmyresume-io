@@ -7,12 +7,14 @@ import worker from "../.output/server/index.mjs";
 const context = { waitUntil() {}, passThroughOnException() {} };
 const origin = "http://localhost";
 process.env.LOVABLE_API_KEY = "synthetic-test-key";
+process.env.LOVABLE_AI_MODEL = "google/synthetic-test-model";
 const secret = "synthetic_perimeter_secret_" + "a".repeat(40);
 const originalFetch = globalThis.fetch;
 let upstreamAttempts = 0;
 globalThis.fetch = async (url, options) => {
   assert.equal(new URL(String(url)).hostname, "ai.gateway.lovable.dev");
   assert.equal(new Headers(options?.headers).get("x-matchmyresume-perimeter"), null);
+  assert.equal(JSON.parse(String(options?.body)).model, "google/synthetic-test-model");
   upstreamAttempts++;
   return Response.json(
     { error: { message: "Synthetic rate limit", type: "rate_limit" } },
@@ -22,7 +24,10 @@ globalThis.fetch = async (url, options) => {
 try {
   const root = await worker.fetch(new Request(`${origin}/`), {}, context);
   assert.equal(root.status, 200);
-  assert.ok((await root.text()).includes("Make your resume match your ambition."));
+  const html = await root.text();
+  assert.ok(html.includes("Make your resume match your ambition."));
+  assert.ok(html.includes("Explore sample analysis"));
+  assert.ok(html.includes("sample=true"));
   console.log("PASS built worker: home page renders");
   for (const operation of ["analyse", "extract"]) {
     const files = await readdir(new URL("../.output/server/_ssr/", import.meta.url));

@@ -1608,3 +1608,12 @@
   margin-right: 0;
   max-width: none;
 }
+
+.mm-sample-banner {
+  padding: 20px 23px;
+  border: 1px solid #40466f;
+  border-radius: 9px;
+  background: #171b30;
+  color: #d7dcff;
+  font-size: 14px;
+}

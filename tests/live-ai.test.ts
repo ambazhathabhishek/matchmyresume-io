@@ -3,7 +3,7 @@ import test from "node:test";
 import { generateText, Output } from "ai";
 import { runAnalysis } from "../src/lib/ai-workflow.ts";
 import { createLovableAiGatewayProvider } from "../src/lib/ai-gateway.server.ts";
-import { AI_MODEL, publicAiError } from "../src/lib/ai-policy.server.ts";
+import { configuredAiModel, publicAiError } from "../src/lib/ai-policy.server.ts";
 import { CATEGORIES } from "../src/lib/analysis-schema.ts";
 import { sourceUnits } from "../src/lib/evidence.ts";
 import { writingRisk } from "../src/lib/writing.ts";
@@ -17,7 +17,9 @@ test(
   async () => {
     let calls = 0;
     let activeStage = "initialization";
-    const model = createLovableAiGatewayProvider(process.env.LOVABLE_API_KEY!)(AI_MODEL);
+    const model = createLovableAiGatewayProvider(process.env.LOVABLE_API_KEY!)(
+      configuredAiModel(process.env),
+    );
     const signal = AbortSignal.timeout(45_000);
     try {
       const result = await runAnalysis(inputs, async (stage, schema, system, data) => {

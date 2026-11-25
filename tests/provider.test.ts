@@ -5,7 +5,7 @@ import { createLovableAiGatewayProvider } from "../src/lib/ai-gateway.server.ts"
 import { RequirementsSchema } from "../src/lib/analysis-schema.ts";
 import { prepareRequirements } from "../src/lib/analysis.ts";
 import { REQUIREMENTS_PROMPT } from "../src/lib/ai-workflow.ts";
-import { AI_MODEL, publicAiError } from "../src/lib/ai-policy.server.ts";
+import { AI_MODEL, configuredAiModel, publicAiError } from "../src/lib/ai-policy.server.ts";
 const resume = "I have worked with Java for two years.";
 const job = "Java experience is required.";
 const fixture = {
@@ -70,4 +70,22 @@ test("malformed provider output fails validation instead of producing a score", 
       throw publicAiError(error);
     }
   }, /ANALYSIS_FAILED/);
+});
+
+test("server model override is explicit, shared and never inferred from a dashboard label", () => {
+  assert.equal(configuredAiModel({}), AI_MODEL);
+  assert.equal(
+    configuredAiModel({ LOVABLE_AI_MODEL: "google/synthetic-test-model" }),
+    "google/synthetic-test-model",
+  );
+  for (const value of [
+    "",
+    "Gemini 3.8 Flash",
+    "https://untrusted.test/model",
+    "google/model\nsecret",
+  ])
+    assert.throws(
+      () => configuredAiModel({ LOVABLE_AI_MODEL: value }),
+      /^Error: SERVICE_UNAVAILABLE$/,
+    );
 });

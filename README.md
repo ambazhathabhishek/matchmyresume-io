@@ -2,6 +2,10 @@
 
 A focused resume/job comparison tool using React 19, TanStack Start and Lovable's AI gateway. It provides source-linked job matching, a reviewable alignment estimate, meaningful bullet suggestions and a tailored cover-letter draft. AI output is fallible: no automated safeguard guarantees factual accuracy.
 
+## Portfolio release
+
+The public release offers an explicit **synthetic sample analysis** without AI calls at `/results?sample=true`. It never assesses visitor inputs or replaces a failed live response. Production live AI remains disabled until its existing external safeguards are actually configured. See [Limited portfolio release](docs/portfolio-release.md) for exact configuration, live-test status and approval/publication steps.
+
 ## Development and checks
 
 Use Node 24 and Bun 1.3.14. In Codex Cloud use the existing isolated checkout; do not create a worktree unless explicitly requested.
@@ -24,7 +28,7 @@ Configure `LOVABLE_API_KEY` securely in environment settings for **local develop
 
 ## Requirement coverage and score
 
-The model remains `google/gemini-3.6-flash`. Analysis now has three bounded structured stages:
+The default request model remains `google/gemini-3.6-flash`; server-only `LOVABLE_AI_MODEL` can select a verified gateway API model ID for both analysis and extraction. A dashboard label is not proof of an API ID or revised-workflow compatibility. Analysis now has three bounded structured stages:
 
 1. Extract requirements using only the job document. Every stable source-unit ID must be accounted for as requirement, context or uncertain. Category/priority and verbatim keywords are validated; full original source-unit quotations are assembled in code, never accepted as arbitrary model substrings.
 2. Match the fixed requirements to resume source-unit IDs and propose writing. Full units plus adjacent employer/role and qualification context are provided.
@@ -50,7 +54,7 @@ The cover letter has generated job-relevant prose, a fixed greeting/opening and 
 
 Inputs, results, coverage confirmation and drafts live only in a React provider for the mounted application. They survive route changes for editing but are **never written to sessionStorage, localStorage, cookies, URLs or a database** by this workflow. Reload/close resets the active session; thirty idle minutes or Clear session clears application state. Legacy `mmr:session:v1` and `mmr:analysis` browser-storage keys are deleted on mounting without reading their contents. Browser storage denial does not block the workflow. Clearing state is not cryptographic memory erasure; browser history, extensions and operating-system memory are outside this guarantee.
 
-Users acknowledge processing before uploading or analysis. Both texts are sent to the gateway for analysis. PDF, PNG, JPEG and WEBP uploads are sent for AI transcription. DOCX is extracted locally in a worker with a ten-second deadline; `.doc` is unsupported. Check names, numbers, negations and unreadable sections after transcription. Remove unnecessary contact/sensitive details before submission. **Provider and hosting retention, training use and deletion terms have not been verified.** Do not submit confidential data until those terms are established. Clear session cannot delete provider copies.
+Users acknowledge processing before uploading or analysis. Both texts are sent to the gateway for analysis. PDF, PNG, JPEG and WEBP uploads are sent for AI transcription. DOCX is extracted locally in a worker with a ten-second deadline; `.doc` is unsupported. Check names, numbers, negations and unreadable sections after transcription. Remove unnecessary contact/sensitive details before submission. Submitted content may appear in provider activity logs. **Provider and hosting retention, training use and deletion terms have not been verified.** Do not submit confidential data until those terms are established. Clear session cannot delete provider copies.
 
 Existing protections remain: 3 MiB upload limit, extension/MIME/kind/base64/signature validation, 20–30,000 trimmed characters per input, streamed 4.5 MiB request-body limit and ten-second body-read deadline. Signatures are superficial validation, not a malware guarantee. DOCX worker termination is a time limit, not an explicit decompressed-memory budget. There is no intentional application server document persistence. Application diagnostics omit raw errors, messages, stacks, prompts, outputs and credentials; analysis failures log only a random request ID, operation, elapsed time and allowlisted error code. Infrastructure logs require a separate review.
 
@@ -80,4 +84,4 @@ The security improvements from the checkpoint are retained: public npm resolutio
 
 Checkpoint `906453e` on `review/matchmyresume-audit-checkpoint` preserves the previous 32-file implementation. Its self-contained bundle is `/workspace/checkpoints/matchmagic-io-audit-checkpoint.bundle`; a separate bare-repository restore and identical-tree/integrity checks verified recovery before corrections began. The bundle contains the checkpoint, not subsequent uncommitted corrections. Copy it outside the cloud environment if an off-machine backup is required.
 
-This project is connected to [Lovable](https://lovable.dev/projects/8b21896e-06d5-4104-af18-93a81922b2e0). Follow `AGENTS.md`; do not rewrite published history. No push, merge or deployment is part of this work.
+This project is connected to [Lovable](https://lovable.dev/projects/8b21896e-06d5-4104-af18-93a81922b2e0). Follow `AGENTS.md`; do not rewrite published history. Release preparation may push the review branch and open a PR. Merge and publication require separate explicit approval.
