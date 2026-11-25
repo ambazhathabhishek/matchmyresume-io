@@ -1,8 +1,6 @@
-# Production AI enablement
+# Optional trusted-perimeter mode
 
-For the current free-plan portfolio release, use the [sample-first configuration](portfolio-release.md). None of the external controls below is asserted to be configured. Live production endpoints remain disabled. A managed key alone does not enable them.
-
-AI remains off by default. This change makes the two existing server functions conditionally enableable; it does not configure a perimeter, spending limit, hosting secret or public deployment.
+For the current limited personal demonstration release, use [portfolio-demo mode](portfolio-demo-release.md). The requirements below apply only to the optional `trusted-perimeter` mode, not to `portfolio-demo`. No external protection or spending setting is claimed to be configured.
 
 ## Reuse the existing integration
 

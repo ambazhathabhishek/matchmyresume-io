@@ -1,7 +1,7 @@
 export function errorMessage(error: unknown) {
   const message = error instanceof Error ? error.message : "";
   if (message.includes("PRODUCTION_AI_DISABLED"))
-    return "Live AI is disabled on this portfolio. Explore the labelled synthetic sample, or use approved protected access.";
+    return "Live analysis is not enabled on this deployment. Your text is still here; you can explore the labelled synthetic sample.";
   if (message.includes("AI_ACCESS_DENIED"))
     return "AI access is restricted. Open this application through its approved protected address.";
   if (message.includes("RATE_LIMIT"))

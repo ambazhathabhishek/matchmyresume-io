@@ -1,4 +1,6 @@
-# Limited portfolio release
+# Sample-only deployment option
+
+This preserves the earlier sample-only configuration. For the final release with live analysis and the optional sample, follow [portfolio-demo release](portfolio-demo-release.md). Its explicit server opt-in replaces the sample-only restriction without requiring external services.
 
 ## Selected configuration
 

@@ -13,24 +13,26 @@ export function aiServiceStatus(
   request: { production?: boolean; perimeterToken?: string } = {},
 ) {
   if (request.production || environment.NODE_ENV === "production") {
-    // Operators must verify these controls at the perimeter and provider before opting in.
-    // No browser-supplied feature flag can enable production access.
-    if (
-      environment.AI_PRODUCTION_ENABLED !== "true" ||
-      environment.AI_PROTECTION_MODE !== "trusted-perimeter" ||
-      environment.AI_SPENDING_LIMIT_CONFIRMED !== "true"
-    )
-      return "PRODUCTION_AI_DISABLED";
-    const secret = environment.AI_PERIMETER_SECRET;
-    if (!secret || !/^[A-Za-z0-9_-]{43,128}$/.test(secret)) return "PRODUCTION_AI_DISABLED";
-    const supplied = request.perimeterToken;
-    if (
-      !supplied ||
-      !/^[A-Za-z0-9_-]{43,128}$/.test(supplied) ||
-      supplied.length !== secret.length ||
-      !timingSafeEqual(Buffer.from(supplied), Buffer.from(secret))
-    )
-      return "AI_ACCESS_DENIED";
+    // Both settings are server-only. Portfolio demos deliberately use the existing
+    // per-instance budget, not a claimed durable quota or verified spending cap.
+    if (environment.AI_PRODUCTION_ENABLED !== "true") return "PRODUCTION_AI_DISABLED";
+    if (environment.AI_PROTECTION_MODE !== "portfolio-demo") {
+      if (
+        environment.AI_PROTECTION_MODE !== "trusted-perimeter" ||
+        environment.AI_SPENDING_LIMIT_CONFIRMED !== "true"
+      )
+        return "PRODUCTION_AI_DISABLED";
+      const secret = environment.AI_PERIMETER_SECRET;
+      if (!secret || !/^[A-Za-z0-9_-]{43,128}$/.test(secret)) return "PRODUCTION_AI_DISABLED";
+      const supplied = request.perimeterToken;
+      if (
+        !supplied ||
+        !/^[A-Za-z0-9_-]{43,128}$/.test(supplied) ||
+        supplied.length !== secret.length ||
+        !timingSafeEqual(Buffer.from(supplied), Buffer.from(secret))
+      )
+        return "AI_ACCESS_DENIED";
+    }
   }
   if (!environment.LOVABLE_API_KEY) return "SERVICE_UNAVAILABLE";
   try {
@@ -53,7 +55,7 @@ export function publicAiError(error: unknown): Error {
 }
 
 // Shared demo budget per server instance. No user identifiers or document content retained.
-// Production needs an edge/durable quota and provider spending cap; see README.
+// Not durable across restarts/replicas; portfolio-demo is for occasional demonstrations.
 export function createAiBudget(now = () => Date.now()) {
   let active = 0;
   let attempts: number[] = [];
