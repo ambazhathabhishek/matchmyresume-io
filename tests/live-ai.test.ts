@@ -1,7 +1,6 @@
-import { providerSchema } from "../src/lib/provider-schema.ts";
 import assert from "node:assert/strict";
 import test from "node:test";
-import { generateText, Output } from "ai";
+import { generateAnalysisStage } from "../src/lib/analysis-generation.server.ts";
 import { runAnalysis } from "../src/lib/ai-workflow.ts";
 import { createLovableAiGatewayProvider } from "../src/lib/ai-gateway.server.ts";
 import { configuredAiModel, publicAiError } from "../src/lib/ai-policy.server.ts";
@@ -26,18 +25,14 @@ test(
       const result = await runAnalysis(inputs, async (stage, schema, system, data) => {
         activeStage = stage;
         assert.ok(++calls <= 3);
-        return (
-          await generateText({
-            model,
-            system,
-            prompt: JSON.stringify(data),
-            output: Output.object({ schema: providerSchema(schema) }),
-            temperature: 0,
-            maxOutputTokens: 2500,
-            maxRetries: 0,
-            abortSignal: signal,
-          })
-        ).output;
+        return await generateAnalysisStage({
+          model,
+          schema,
+          system,
+          input: data,
+          maxOutputTokens: 2500,
+          signal,
+        });
       });
       assert.equal(calls, 3);
       assert.ok(result.skills.length >= 2, "Expected both synthetic job requirements");

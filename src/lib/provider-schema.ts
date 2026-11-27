@@ -8,7 +8,9 @@ function strip(node: unknown): unknown {
   if (Array.isArray(node)) return node.map(strip);
   if (node && typeof node === "object")
     return Object.fromEntries(
-      Object.entries(node).filter(([k]) => !UNSUPPORTED.has(k)).map(([k, v]) => [k, strip(v)]),
+      Object.entries(node)
+        .filter(([k]) => !UNSUPPORTED.has(k))
+        .map(([k, v]) => [k, strip(v)]),
     );
   return node;
 }

@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { readdir, readFile } from "node:fs/promises";
 import { toJSONAsync } from "seroval";
 import worker from "../.output/server/index.mjs";
+import { inputs, requirements, draft, review } from "../tests/fixtures.ts";
 const context = { waitUntil() {}, passThroughOnException() {} };
 const origin = "http://localhost";
 process.env.LOVABLE_API_KEY = "synthetic-test-key";
@@ -11,11 +12,44 @@ process.env.LOVABLE_AI_MODEL = "google/synthetic-test-model";
 const secret = "synthetic_perimeter_secret_" + "a".repeat(40);
 const originalFetch = globalThis.fetch;
 let upstreamAttempts = 0;
+let upstreamMode = "rate";
+let outputIndex = 0;
+const privateSentinel = "SYNTHETIC_PRIVATE_PROVIDER_CONTENT";
+const failureRecords = [];
+const originalInfo = console.info;
+console.info = (record) => failureRecords.push(JSON.parse(record));
 globalThis.fetch = async (url, options) => {
   assert.equal(new URL(String(url)).hostname, "ai.gateway.lovable.dev");
   assert.equal(new Headers(options?.headers).get("x-matchmyresume-perimeter"), null);
   assert.equal(JSON.parse(String(options?.body)).model, "google/synthetic-test-model");
   upstreamAttempts++;
+  if (upstreamMode === "request-error")
+    return Response.json({ error: { message: privateSentinel } }, { status: 400 });
+  if (upstreamMode !== "rate") {
+    const body = JSON.parse(String(options?.body));
+    assert.equal(body.response_format, undefined);
+    let output = [requirements, draft, review][outputIndex++];
+    if (upstreamMode === "evidence-error") {
+      output = structuredClone(requirements);
+      output.units[0].criteria[0].keyword = "Invented skill";
+    }
+    return Response.json({
+      id: "synthetic",
+      object: "chat.completion",
+      created: 0,
+      choices: [
+        {
+          index: 0,
+          message: {
+            role: "assistant",
+            content: upstreamMode === "bad-json" ? "not JSON" : JSON.stringify(output),
+          },
+          finish_reason: "stop",
+        },
+      ],
+      usage: { prompt_tokens: 10, completion_tokens: 10, total_tokens: 20 },
+    });
+  }
   return Response.json(
     { error: { message: "Synthetic rate limit", type: "rate_limit" } },
     { status: 429 },
@@ -41,7 +75,7 @@ try {
     assert.ok(id);
     const data =
       operation === "analyse"
-        ? { resume: "Helped with testing the API.", job: "API testing experience is required." }
+        ? inputs
         : {
             filename: "synthetic.pdf",
             mimeType: "application/pdf",
@@ -98,6 +132,53 @@ try {
     assert.ok((await invoke()).includes("SERVICE_UNAVAILABLE"));
     assert.equal(upstreamAttempts, beforeDemo + 1);
     process.env.LOVABLE_API_KEY = "synthetic-test-key";
+    if (operation === "analyse") {
+      const beforeSuccess = upstreamAttempts;
+      upstreamMode = "success";
+      outputIndex = 0;
+      const success = await invoke();
+      assert.ok(success.includes("alignment-v2"));
+      assert.ok(success.includes("Supported API testing."));
+      assert.equal(upstreamAttempts, beforeSuccess + 3);
+      for (const [mode, code] of [
+        ["request-error", "AI_REQUEST_REJECTED"],
+        ["bad-json", "AI_INVALID_JSON"],
+        ["evidence-error", "AI_INVALID_EVIDENCE"],
+      ]) {
+        upstreamMode = mode;
+        outputIndex = 0;
+        const beforeFailure = upstreamAttempts;
+        const failure = await invoke();
+        assert.ok(failure.includes(code));
+        assert.ok(!failure.includes(privateSentinel));
+        assert.equal(upstreamAttempts, beforeFailure + 1);
+      }
+      upstreamMode = "rate";
+      assert.ok(
+        failureRecords.some(
+          (row) =>
+            row.stage === "requirements" &&
+            row.httpStatus === 400 &&
+            row.code === "AI_REQUEST_REJECTED",
+        ),
+      );
+      assert.ok(
+        failureRecords.some(
+          (row) => row.stage === "requirements-validation" && row.code === "AI_INVALID_EVIDENCE",
+        ),
+      );
+      assert.ok(!JSON.stringify(failureRecords).includes(privateSentinel));
+      for (const row of failureRecords)
+        assert.ok(
+          Object.keys(row).every((key) =>
+            ["operation", "requestId", "durationMs", "stage", "code", "httpStatus"].includes(key),
+          ),
+        );
+      console.log(
+        "PASS built worker: three-stage analysis succeeds; request/JSON/evidence errors are distinct, sanitized and never retried",
+      );
+    }
+
     console.log(
       `PASS built worker: ${operation} portfolio-demo uses the managed-key path without a perimeter marker; kill switch and missing key deny provider calls`,
     );
@@ -111,4 +192,5 @@ try {
   console.log("PASS built worker: oversized request rejected before parsing");
 } finally {
   globalThis.fetch = originalFetch;
+  console.info = originalInfo;
 }

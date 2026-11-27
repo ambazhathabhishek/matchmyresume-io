@@ -62,6 +62,14 @@ IDs were changed. The default API model remains `google/gemini-3.8-flash`; the r
 “Gemini 3.8 Flash” dashboard label is not proof of an API ID. If necessary, set
 `LOVABLE_AI_MODEL` only to the exact ID verified in Lovable's request configuration.
 
+Analysis now uses the original plain-chat gateway transport with an explicit JSON output
+shape in the system instruction, followed by mandatory local Zod validation. It does
+not depend on gateway support for strict `response_format: json_schema`. All evidence
+and writing checks still run. No automatic repair or paid fallback retry is performed.
+Sanitized failure logs contain only operation, random request ID, duration, stage,
+allowlisted code and optional numeric HTTP status. They never contain provider error
+messages, response bodies, generated content, source documents, credentials or headers.
+
 Codex has no secure Lovable key binding or authenticated hosted-preview access.
 The live test therefore skips explicitly. Earlier successful requests on the original
 published app do not establish compatibility of this revised workflow. Real gateway,
