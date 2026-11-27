@@ -1,3 +1,4 @@
+import { providerSchema } from "./provider-schema";
 import { createServerFn } from "@tanstack/react-start";
 import { generateText, Output } from "ai";
 import { AnalysisInput } from "./input-schema";
@@ -33,7 +34,7 @@ export const analyseResume = createServerFn({ method: "POST" })
             model,
             system,
             prompt: JSON.stringify(input),
-            output: Output.object({ schema }),
+            output: Output.object({ schema: providerSchema(schema) }),
             temperature: 0,
             maxOutputTokens: 6000,
             maxRetries: 0,

@@ -1,5 +1,5 @@
 import { timingSafeEqual } from "node:crypto";
-export const AI_MODEL = "google/gemini-3.6-flash";
+export const AI_MODEL = "google/gemini-3.8-flash";
 // Use the gateway's exact API model ID, not its human-readable dashboard label.
 export function configuredAiModel(environment: Record<string, string | undefined>) {
   const model = environment.LOVABLE_AI_MODEL ?? AI_MODEL;

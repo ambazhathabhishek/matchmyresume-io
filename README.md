@@ -28,7 +28,7 @@ Configure `LOVABLE_API_KEY` securely in environment settings for local developme
 
 ## Requirement coverage and score
 
-The default request model remains `google/gemini-3.6-flash`; server-only `LOVABLE_AI_MODEL` can select a verified gateway API model ID for both analysis and extraction. A dashboard label is not proof of an API ID or revised-workflow compatibility. Analysis now has three bounded structured stages:
+The default request model remains `google/gemini-3.8-flash`; server-only `LOVABLE_AI_MODEL` can select a verified gateway API model ID for both analysis and extraction. A dashboard label is not proof of an API ID or revised-workflow compatibility. Analysis now has three bounded structured stages:
 
 1. Extract requirements using only the job document. Every stable source-unit ID must be accounted for as requirement, context or uncertain. Category/priority and verbatim keywords are validated; full original source-unit quotations are assembled in code, never accepted as arbitrary model substrings.
 2. Match the fixed requirements to resume source-unit IDs and propose writing. Full units plus adjacent employer/role and qualification context are provided.

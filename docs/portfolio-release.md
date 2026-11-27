@@ -29,7 +29,7 @@ current plan. Process-local counters do not substitute for durable spending cont
 Reuse `https://ai.gateway.lovable.dev/v1/chat/completions`, the server-side
 `Lovable-API-Key` header and the existing SDK integration. Both analysis and extraction
 now accept the server-only `LOVABLE_AI_MODEL` setting. If omitted, the existing request
-model remains `google/gemini-3.6-flash`. Set an override only to an exact model ID
+model remains `google/gemini-3.8-flash`. Set an override only to an exact model ID
 verified in Lovable's gateway configuration or actual response; a dashboard display
 name is not an API ID. Invalid identifiers fail closed. Do not guess an ID for the
 reported “Gemini 3.8 Flash” label or silently switch providers or models.

@@ -4,7 +4,7 @@ For the current limited personal demonstration release, use [portfolio-demo mode
 
 ## Reuse the existing integration
 
-Keep Lovable's server-side `LOVABLE_API_KEY`, the `Lovable-API-Key` authentication header, `https://ai.gateway.lovable.dev/v1`, and the existing default `google/gemini-3.6-flash`. Server-only `LOVABLE_AI_MODEL` can override both endpoints with an exact verified gateway API model ID; do not infer it from a dashboard display name. Do not move the key into browser code, a `VITE_` variable, Git, logs, URLs or chat. Codex and Lovable are separate runtimes: a binding in one does not establish a binding in the other.
+Keep Lovable's server-side `LOVABLE_API_KEY`, the `Lovable-API-Key` authentication header, `https://ai.gateway.lovable.dev/v1`, and the existing default `google/gemini-3.8-flash`. Server-only `LOVABLE_AI_MODEL` can override both endpoints with an exact verified gateway API model ID; do not infer it from a dashboard display name. Do not move the key into browser code, a `VITE_` variable, Git, logs, URLs or chat. Codex and Lovable are separate runtimes: a binding in one does not establish a binding in the other.
 
 Strict `response_format: json_schema` is still unverified against the live gateway. `supportsStructuredOutputs: true` is a client capability declaration, not negotiation. Do not add a silent fallback that bypasses Zod, source checks or writing review. Diagnose a rejected format with sanitized stage/status information and test a provider-supported JSON fallback in a separate change if necessary.
 

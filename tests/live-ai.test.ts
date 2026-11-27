@@ -1,3 +1,4 @@
+import { providerSchema } from "../src/lib/provider-schema.ts";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { generateText, Output } from "ai";
@@ -30,7 +31,7 @@ test(
             model,
             system,
             prompt: JSON.stringify(data),
-            output: Output.object({ schema }),
+            output: Output.object({ schema: providerSchema(schema) }),
             temperature: 0,
             maxOutputTokens: 2500,
             maxRetries: 0,

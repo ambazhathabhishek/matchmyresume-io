@@ -58,7 +58,7 @@ accuracy. The UI and entrance animation retain their existing presentation.
 The implementation still sends the existing server-side `Lovable-API-Key` header to
 `https://ai.gateway.lovable.dev/v1`. Analysis uses the existing three-stage structured
 workflow; extraction uses the same gateway and server-selected model. No keys or model
-IDs were changed. The default API model remains `google/gemini-3.6-flash`; the reported
+IDs were changed. The default API model remains `google/gemini-3.8-flash`; the reported
 “Gemini 3.8 Flash” dashboard label is not proof of an API ID. If necessary, set
 `LOVABLE_AI_MODEL` only to the exact ID verified in Lovable's request configuration.
 
