@@ -1,3 +1,4 @@
+import { RequirementsSchema, DraftSchema } from "../src/lib/analysis-schema.ts";
 import { buildAnalysis } from "../src/lib/analysis.ts";
 export const inputs = {
   resume: "Helped with testing the API.\nUsed Java in software development.",
@@ -43,3 +44,28 @@ export const review = {
 };
 export const fixtureAnalysis = () =>
   buildAnalysis(requirements, draft, review, inputs.resume, inputs.job);
+
+// Synthetic mock transport encoder; production only decodes the compact wire shape.
+export function compactCompletion(rawRequirements: unknown, rawDraft: unknown) {
+  const req = RequirementsSchema.parse(rawRequirements);
+  const proposal = DraftSchema.parse(rawDraft);
+  const criteria = req.units.flatMap((unit) =>
+    unit.criteria.map((criterion, index) => ({
+      ...criterion,
+      id: `${unit.unitId}:${index}`,
+      unitId: unit.unitId,
+    })),
+  );
+  return {
+    role: req.targetRole,
+    requirements: criteria.map((c) => [c.unitId, c.keyword, c.category, c.priority]),
+    context: req.units.filter((unit) => unit.kind === "context").map((unit) => unit.unitId),
+    matches: proposal.matches.map((row) => [
+      criteria.findIndex((c) => c.id === row.criterionId),
+      row.status,
+      row.resumeUnitIds,
+    ]),
+    bullets: proposal.bullets.map((row) => [row.sourceUnitId, row.suggested, row.reason]),
+    letter: proposal.paragraphs.map((row) => [row.text, row.resumeUnitIds[0], row.jobUnitIds]),
+  };
+}

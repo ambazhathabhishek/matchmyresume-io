@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { readdir, readFile } from "node:fs/promises";
 import { toJSONAsync } from "seroval";
 import worker from "../.output/server/index.mjs";
-import { inputs, requirements, draft } from "../tests/fixtures.ts";
+import { inputs, requirements, draft, compactCompletion } from "../tests/fixtures.ts";
 const context = { waitUntil() {}, passThroughOnException() {} };
 const origin = "http://localhost";
 process.env.LOVABLE_API_KEY = "synthetic-test-key";
@@ -27,10 +27,10 @@ globalThis.fetch = async (url, options) => {
   if (upstreamMode !== "rate") {
     const body = JSON.parse(String(options?.body));
     assert.equal(body.response_format, undefined);
-    let output = { requirements, draft };
+    let output = compactCompletion(requirements, draft);
     if (upstreamMode === "evidence-error") {
-      output = { requirements: structuredClone(requirements), draft };
-      output.requirements.units[0].criteria[0].keyword = "Invented skill";
+      output = compactCompletion(requirements, draft);
+      output.requirements[0][1] = "Invented skill";
     }
     return Response.json({
       id: "synthetic",

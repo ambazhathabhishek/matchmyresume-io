@@ -36,7 +36,7 @@ test("production generation uses gateway chat transport with explicit shape and 
     const body = JSON.parse(String(options?.body));
     assert.equal(body.model, AI_MODEL);
     assert.equal(body.response_format, undefined);
-    assert.equal(body.max_tokens, 6000);
+    assert.equal(body.max_tokens, 8192);
     assert.equal(body.temperature, 0);
     assert.ok(
       body.messages.some(
@@ -96,4 +96,19 @@ test("server model override is explicit, shared and never inferred from a dashbo
       () => configuredAiModel({ LOVABLE_AI_MODEL: value }),
       /^Error: SERVICE_UNAVAILABLE$/,
     );
+});
+
+test("analysis uses the documented non-reasoning model without changing the file-transcription default", () => {
+  assert.equal(configuredAiModel({}), "openai/chat-latest");
+  assert.equal(configuredAiModel({}, "extraction"), "google/gemini-3.8-flash");
+  const configured = {
+    LOVABLE_AI_MODEL: "google/synthetic-file-model",
+    LOVABLE_ANALYSIS_MODEL: "openai/chat-latest",
+  };
+  assert.equal(configuredAiModel(configured), "openai/chat-latest");
+  assert.equal(configuredAiModel(configured, "extraction"), "google/synthetic-file-model");
+  assert.throws(
+    () => configuredAiModel({ LOVABLE_ANALYSIS_MODEL: "bad model" }),
+    /SERVICE_UNAVAILABLE/,
+  );
 });

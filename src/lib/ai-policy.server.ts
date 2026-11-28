@@ -1,8 +1,17 @@
 import { timingSafeEqual } from "node:crypto";
-export const AI_MODEL = "google/gemini-3.8-flash";
+// Verified in the public Lovable /v1/models catalog; chat-latest is explicitly
+// non-reasoning in Lovable's chat documentation. Keep file transcription separate.
+export const AI_MODEL = "openai/chat-latest";
+export const EXTRACTION_MODEL = "google/gemini-3.8-flash";
 // Use the gateway's exact API model ID, not its human-readable dashboard label.
-export function configuredAiModel(environment: Record<string, string | undefined>) {
-  const model = environment.LOVABLE_AI_MODEL ?? AI_MODEL;
+export function configuredAiModel(
+  environment: Record<string, string | undefined>,
+  purpose: "analysis" | "extraction" = "analysis",
+) {
+  const model =
+    (purpose === "analysis" ? environment.LOVABLE_ANALYSIS_MODEL : undefined) ??
+    environment.LOVABLE_AI_MODEL ??
+    (purpose === "extraction" ? EXTRACTION_MODEL : AI_MODEL);
   if (!/^[a-z0-9][a-z0-9._-]{0,79}\/[a-z0-9][a-z0-9._-]{0,119}$/.test(model))
     throw new Error("SERVICE_UNAVAILABLE");
   return model;

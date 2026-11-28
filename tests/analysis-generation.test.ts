@@ -5,7 +5,7 @@ import { createLovableAiGatewayProvider } from "../src/lib/ai-gateway.server.ts"
 import { configuredAiModel, aiFailureDetails } from "../src/lib/ai-policy.server.ts";
 import { runAnalysis } from "../src/lib/ai-workflow.ts";
 import { RequirementsSchema, DraftSchema } from "../src/lib/analysis-schema.ts";
-import { requirements, draft, inputs, fixtureAnalysis } from "./fixtures.ts";
+import { requirements, draft, inputs, fixtureAnalysis, compactCompletion } from "./fixtures.ts";
 
 function completion(value: unknown, finishReason = "stop", raw = false) {
   return Response.json({
@@ -37,8 +37,8 @@ test("one production completion succeeds through a gateway that rejects strict r
         { error: { message: "Synthetic unsupported strict output" } },
         { status: 400 },
       );
-    assert.equal(body.model, "google/gemini-3.8-flash");
-    return completion({ requirements, draft });
+    assert.equal(body.model, "openai/chat-latest");
+    return completion(compactCompletion(requirements, draft));
   });
   const result = await runAnalysis(inputs, (stage, schema, system, input) => {
     stages.push(stage);
@@ -116,7 +116,7 @@ test("local size/count and source constraints remain mandatory without strict wi
       generateAnalysisStage({
         model: modelFor(async () => {
           calls++;
-          return completion({ requirements: badRequirements, draft });
+          return completion(compactCompletion(badRequirements, draft));
         }),
         schema,
         system,
@@ -186,7 +186,7 @@ test("one completion retains safe writing while rejecting invented metrics, titl
   let calls = 0;
   const result = await runAnalysis(inputs, async (_stage, schema) => {
     calls++;
-    return schema.parse({ requirements, draft: proposal });
+    return schema.parse(compactCompletion(requirements, proposal));
   });
   assert.equal(calls, 1);
   assert.notEqual(result.matchScore, null);
@@ -229,7 +229,7 @@ test("single-call extraction normalizes duplicate requirements but never accepts
   const proposal = structuredClone(draft);
   proposal.matches.push({ ...proposal.matches[0], criterionId: "j1:1" });
   const result = await runAnalysis(inputs, async (_stage, schema) =>
-    schema.parse({ requirements: req, draft: proposal }),
+    schema.parse(compactCompletion(req, proposal)),
   );
   assert.equal(result.skills.length, 2);
   assert.equal(result.matchScore, 86);
@@ -238,7 +238,15 @@ test("single-call extraction normalizes duplicate requirements but never accepts
     if (change === "criterion") bad.matches[0].criterionId = "j999:0";
     else bad.matches[0].resumeUnitIds = ["r999"];
     await assert.rejects(
-      runAnalysis(inputs, async (_stage, schema) => schema.parse({ requirements, draft: bad })),
+      runAnalysis(inputs, async (_stage, schema) =>
+        schema.parse({
+          ...compactCompletion(requirements, bad),
+          matches:
+            change === "criterion"
+              ? [[59, "strong", ["r2"]]]
+              : compactCompletion(requirements, bad).matches,
+        }),
+      ),
       /INVALID_EVIDENCE/,
     );
   }

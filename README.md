@@ -50,9 +50,9 @@ Production AI remains off unless `AI_PRODUCTION_ENABLED=true` and `AI_PROTECTION
 
 The existing in-memory budget permits two concurrent upstream operations, ten attempts per ten minutes and sixty per day **per instance**; each analysis stage consumes an attempt. Restarts reset counters and replicas multiply them. This is a limited personal demonstration mode, not durable/global usage protection or a financial spending cap. Monitor usage, consider any genuinely enforced finite Lovable AI allowance with auto-top-up disabled if available, and use the server kill switch as needed. No such platform setting is claimed to be active.
 
-Retries are disabled; one analysis call has the existing 45-second deadline and a 6,000-token output cap. Extraction has a 30-second deadline. Follow [Final portfolio-demo release](docs/portfolio-demo-release.md) for the exact settings and live-test steps. The stronger Redis implementation remains on its separate fallback branch and is not part of this release.
+Retries are disabled; one analysis call has the existing 45-second deadline and an 8,192-token output cap. Extraction has a 30-second deadline. Follow [Final portfolio-demo release](docs/portfolio-demo-release.md) for the exact settings and live-test steps. The stronger Redis implementation remains on its separate fallback branch and is not part of this release.
 
-See [single-request analysis](docs/single-request-analysis.md) for the timeout fix and hosted verification limits.
+See [final model release](docs/model-release.md) for the verified model selection, compact output and exact server settings. The previous [single-request correction](docs/single-request-analysis.md) documents the removal of sequential reviews.
 
 ## Verification and live testing
 
@@ -64,7 +64,7 @@ Live tests are separate and opt-in:
 npm run test:live
 ```
 
-This requires a securely injected server credential. If absent, the test is explicitly skipped/unrun. The synthetic smoke test makes at most one upstream attempt, has no retries, a shared 45-second deadline and a 6,000-output-token cap. Errors are sanitized before the test runner can inspect them. It checks structured analysis, coverage and supported writing for a small synthetic pair. It is not a hallucination benchmark, provider-retention verification or remote-upload compatibility test. Do not claim live compatibility until it executes successfully. The built-worker smoke check renders the home page, verifies both production AI endpoints default off, reject untrusted requests, and allow trusted-perimeter requests to a mocked upstream, and checks oversized-body rejection. It invokes the built fetch handler under Node; it is not a deployment. `vite preview` currently expects a nonexistent `dist/server/server.js` for this Nitro/Cloudflare output; use the smoke check for internal validation. A supported Cloudflare emulator preview and real PDF/image extraction remain separate release checks.
+This requires a securely injected server credential. If absent, the test is explicitly skipped/unrun. The synthetic smoke test makes at most one upstream attempt, has no retries, a shared 45-second deadline and an 8,192-output-token cap. Errors are sanitized before the test runner can inspect them. It checks structured analysis, coverage and supported writing for a small synthetic pair. It is not a hallucination benchmark, provider-retention verification or remote-upload compatibility test. Do not claim live compatibility until it executes successfully. The built-worker smoke check renders the home page, verifies both production AI endpoints default off, reject untrusted requests, and allow trusted-perimeter requests to a mocked upstream, and checks oversized-body rejection. It invokes the built fetch handler under Node; it is not a deployment. `vite preview` currently expects a nonexistent `dist/server/server.js` for this Nitro/Cloudflare output; use the smoke check for internal validation. A supported Cloudflare emulator preview and real PDF/image extraction remain separate release checks.
 
 ## Dependencies and repository preservation
 
