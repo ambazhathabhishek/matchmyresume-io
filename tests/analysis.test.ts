@@ -3,7 +3,7 @@ import test from "node:test";
 import { buildAnalysis, prepareRequirements, containsTerm } from "../src/lib/analysis.ts";
 import { sourceUnits } from "../src/lib/evidence.ts";
 import { runAnalysis } from "../src/lib/ai-workflow.ts";
-import { inputs, requirements, draft, review } from "./fixtures.ts";
+import { inputs, requirements, draft, review, compactCompletion } from "./fixtures.ts";
 const copy = <T>(value: T): T => structuredClone(value);
 
 test("deterministic rubric combines unrounded category scores with applicable weights and provisional coverage", () => {
@@ -159,7 +159,7 @@ test("workflow uses one combined completion followed by local validation and sco
   const result = await runAnalysis(inputs, async (stage, schema, _prompt, data) => {
     stages.push(stage);
     assert.ok(JSON.stringify(data).includes("Helped with testing"));
-    return schema.parse({ requirements, draft });
+    return schema.parse(compactCompletion(requirements, draft));
   });
   assert.deepEqual(stages, ["analysis"]);
   assert.equal(result.matchScore, 86);

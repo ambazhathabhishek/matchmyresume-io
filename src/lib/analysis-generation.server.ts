@@ -2,6 +2,8 @@ import { generateText, type LanguageModel } from "ai";
 import type { z } from "zod";
 import { providerSchema } from "./provider-schema.ts";
 
+export const ANALYSIS_OUTPUT_TOKENS = 8192;
+
 // Use the original gateway's plain chat transport. Output constraints are guidance
 // to the model and mandatory local validation, not unsupported strict gateway schema.
 export async function generateAnalysisStage<T>({
@@ -10,7 +12,7 @@ export async function generateAnalysisStage<T>({
   system,
   input,
   signal,
-  maxOutputTokens = 6000,
+  maxOutputTokens = ANALYSIS_OUTPUT_TOKENS,
 }: {
   model: LanguageModel;
   schema: z.ZodType<T>;

@@ -1,5 +1,9 @@
 # Final portfolio-demo release
 
+Current model/output revision: see [Final model release](model-release.md). Set the
+server-only `LOVABLE_ANALYSIS_MODEL=openai/chat-latest`; uploads retain their existing
+Gemini configuration. This supersedes earlier analysis-model and token-cap details below.
+
 For the current provisional scoring, semantic evidence and item-level writing behavior, see [Functional results](functional-results.md). Review is optional and no longer gates numeric estimates.
 
 This mode is for roughly five or six occasional personal demonstrations using the
@@ -96,7 +100,7 @@ model and PDF/image compatibility must not be reported as tested until verified.
    ```
 
 4. Acknowledge the processing disclosure and click Analyse alignment once. This is at
-   most one gateway call, no retries, with the existing 45-second deadline and at most 6,000
+   most one gateway call, no retries, with the existing 45-second deadline and at most 8,192
    output tokens. Do not repeatedly retry a failure. Review all source units,
    optionally review coverage, inspect the provisional score, original/suggested bullets, supported
    cover-letter paragraphs and their evidence. Safe suggestions can be withheld;
@@ -106,7 +110,7 @@ model and PDF/image compatibility must not be reported as tested until verified.
    optional paid test; use a tiny synthetic file if verifying it. DOCX extracts locally.
 6. If a terminal is available in a trusted runtime with the secure managed key binding,
    `npm run test:live` performs a stricter bounded check on the same fixture: at most
-   one call, no retries, 45 seconds and 6,000 output tokens. It checks
+   one call, no retries, 45 seconds and 8,192 output tokens. It checks
    coverage, scoring arithmetic, evidence and useful grounded writing. Missing key
    means SKIP, never PASS. Do not copy the key into chat or a committed environment file.
 7. Check provider activity and actual aggregate cost without adding raw-document logs.

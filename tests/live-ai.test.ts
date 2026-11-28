@@ -30,7 +30,7 @@ test(
           schema,
           system,
           input: data,
-          maxOutputTokens: 6000,
+
           signal,
         });
       });

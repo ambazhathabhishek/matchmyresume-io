@@ -1,3 +1,4 @@
+import { compactCompletion } from "./fixtures.ts";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { marketingScenario } from "./functional-fixtures.ts";
@@ -280,7 +281,7 @@ test("single-request pipeline returns strong, partial and weak results with loca
     const result = await runAnalysis(scenario, async (stage, schema) => {
       assert.equal(stage, "analysis");
       calls++;
-      return schema.parse({ requirements: scenario.requirements, draft: scenario.draft });
+      return schema.parse(compactCompletion(scenario.requirements, scenario.draft));
     });
     assert.equal(calls, 1);
     assert.notEqual(result.matchScore, null);

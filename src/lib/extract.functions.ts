@@ -38,7 +38,7 @@ export const extractFileText = createServerFn({ method: "POST" })
         headers: { "Content-Type": "application/json", "Lovable-API-Key": key },
         signal: AbortSignal.timeout(30_000),
         body: JSON.stringify({
-          model: configuredAiModel(process.env),
+          model: configuredAiModel(process.env, "extraction"),
           temperature: 0,
           max_tokens: 8000,
           messages: [
