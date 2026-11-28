@@ -22,12 +22,13 @@ test(
     );
     const signal = AbortSignal.timeout(45_000);
     try {
-      const result = await runAnalysis(inputs, async (stage, schema, system, data) => {
+      const result = await runAnalysis(inputs, async (stage, schema, system, data, normalize) => {
         activeStage = stage;
         assert.ok(++calls <= 1);
         return await generateAnalysisStage({
           model,
           schema,
+          normalize,
           system,
           input: data,
 

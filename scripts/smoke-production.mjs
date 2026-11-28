@@ -28,6 +28,7 @@ globalThis.fetch = async (url, options) => {
     const body = JSON.parse(String(options?.body));
     assert.equal(body.response_format, undefined);
     let output = compactCompletion(requirements, draft);
+    if (upstreamMode === "success") output.matches[0][2] = ["r2", "r999", "r2", "r1"];
     if (upstreamMode === "evidence-error") {
       output = compactCompletion(requirements, draft);
       output.requirements[0][1] = "Invented skill";
@@ -164,11 +165,25 @@ try {
           (row) => row.stage === "analysis-validation" && row.code === "AI_INVALID_EVIDENCE",
         ),
       );
+      assert.ok(
+        failureRecords.some(
+          (row) =>
+            row.code === "AI_OUTPUT_VALIDATION" && row.validationPaths.includes("matches.0.2"),
+        ),
+      );
       assert.ok(!JSON.stringify(failureRecords).includes(privateSentinel));
       for (const row of failureRecords)
         assert.ok(
           Object.keys(row).every((key) =>
-            ["operation", "requestId", "durationMs", "stage", "code", "httpStatus"].includes(key),
+            [
+              "operation",
+              "requestId",
+              "durationMs",
+              "stage",
+              "code",
+              "httpStatus",
+              "validationPaths",
+            ].includes(key),
           ),
         );
       console.log(
