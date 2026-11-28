@@ -34,7 +34,7 @@ It is not a fixed model version or a latency guarantee. No priority tier is requ
 ## Minimal correction
 
 Analysis defaults to `openai/chat-latest`. Its **8,192-output-token** ceiling is below
-the catalog's 16,384 limit. One request, temperature zero, no retries, unchanged
+the catalog's 16,384 limit. One request, provider-default temperature (parameter omitted), no retries, unchanged
 45-second deadline. No hidden review/reasoning stage is requested. Truncated outputs
 are still rejected safely; increasing capacity is not permission to accept partial JSON.
 

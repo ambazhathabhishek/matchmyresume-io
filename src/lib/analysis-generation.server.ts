@@ -25,7 +25,6 @@ export async function generateAnalysisStage<T>({
     model,
     system: `${system}\nReturn exactly one JSON object matching this output shape. Do not include commentary or markdown. All source IDs and factual checks above still apply.\n${JSON.stringify(providerSchema(schema).jsonSchema)}`,
     prompt: JSON.stringify(input),
-    temperature: 0,
     maxOutputTokens,
     maxRetries: 0,
     abortSignal: signal,
