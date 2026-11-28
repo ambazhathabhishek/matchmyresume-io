@@ -154,16 +154,14 @@ test("all-context or empty extraction cannot produce a numeric score", () => {
     "a company introduction alone is not a job to tailor a letter to",
   );
 });
-test("workflow extracts requirements without resume data, then matches and independently reviews", async () => {
+test("workflow uses one combined completion followed by local validation and scoring", async () => {
   const stages: string[] = [];
   const result = await runAnalysis(inputs, async (stage, schema, _prompt, data) => {
     stages.push(stage);
-    if (stage === "requirements") assert.ok(!JSON.stringify(data).includes("Helped with testing"));
-    return schema.parse(
-      stage === "requirements" ? requirements : stage === "draft" ? draft : review,
-    );
+    assert.ok(JSON.stringify(data).includes("Helped with testing"));
+    return schema.parse({ requirements, draft });
   });
-  assert.deepEqual(stages, ["requirements", "draft", "review"]);
+  assert.deepEqual(stages, ["analysis"]);
   assert.equal(result.matchScore, 86);
 });
 test("overlong or truncated source processing fails before paid calls", async () => {

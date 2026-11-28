@@ -11,12 +11,12 @@ service is required. The synthetic sample remains an independent optional experi
 
 Bind these in the Lovable server runtime for the approved revision:
 
-| Setting | Value |
-| --- | --- |
-| `AI_PRODUCTION_ENABLED` | `true` |
-| `AI_PROTECTION_MODE` | `portfolio-demo` |
-| `LOVABLE_API_KEY` | Reuse the existing Lovable-managed server binding |
-| `LOVABLE_AI_MODEL` | Optional exact, verified gateway API model ID |
+| Setting                 | Value                                             |
+| ----------------------- | ------------------------------------------------- |
+| `AI_PRODUCTION_ENABLED` | `true`                                            |
+| `AI_PROTECTION_MODE`    | `portfolio-demo`                                  |
+| `LOVABLE_API_KEY`       | Reuse the existing Lovable-managed server binding |
+| `LOVABLE_AI_MODEL`      | Optional exact, verified gateway API model ID     |
 
 Do not prefix these with `VITE_` or place credentials in source, browser requests,
 URLs or chat. No replacement API key is needed. Leave `AI_PERIMETER_SECRET` and
@@ -58,8 +58,7 @@ accuracy. The UI and entrance animation retain their existing presentation.
 ## Bounded live verification through Lovable
 
 The implementation still sends the existing server-side `Lovable-API-Key` header to
-`https://ai.gateway.lovable.dev/v1`. Analysis uses the existing three-stage structured
-workflow; extraction uses the same gateway and server-selected model. No keys or model
+`https://ai.gateway.lovable.dev/v1`. Analysis uses one structured completion with local validation; extraction uses the same gateway and server-selected model. No keys or model
 IDs were changed. The default API model remains `google/gemini-3.8-flash`; the reported
 “Gemini 3.8 Flash” dashboard label is not proof of an API ID. If necessary, set
 `LOVABLE_AI_MODEL` only to the exact ID verified in Lovable's request configuration.
@@ -97,8 +96,8 @@ model and PDF/image compatibility must not be reported as tested until verified.
    ```
 
 4. Acknowledge the processing disclosure and click Analyse alignment once. This is at
-   most three gateway calls, no retries, sharing a 45-second deadline and at most 6,000
-   output tokens per stage. Do not repeatedly retry a failure. Review all source units,
+   most one gateway call, no retries, with the existing 45-second deadline and at most 6,000
+   output tokens. Do not repeatedly retry a failure. Review all source units,
    optionally review coverage, inspect the provisional score, original/suggested bullets, supported
    cover-letter paragraphs and their evidence. Safe suggestions can be withheld;
    this must not be silently bypassed to make the demo look successful.
@@ -107,7 +106,7 @@ model and PDF/image compatibility must not be reported as tested until verified.
    optional paid test; use a tiny synthetic file if verifying it. DOCX extracts locally.
 6. If a terminal is available in a trusted runtime with the secure managed key binding,
    `npm run test:live` performs a stricter bounded check on the same fixture: at most
-   three calls, no retries, 45 seconds and 2,500 output tokens per stage. It checks
+   one call, no retries, 45 seconds and 6,000 output tokens. It checks
    coverage, scoring arithmetic, evidence and useful grounded writing. Missing key
    means SKIP, never PASS. Do not copy the key into chat or a committed environment file.
 7. Check provider activity and actual aggregate cost without adding raw-document logs.

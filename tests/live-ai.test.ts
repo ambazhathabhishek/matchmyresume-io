@@ -10,7 +10,7 @@ import { writingRisk } from "../src/lib/writing.ts";
 import { inputs } from "./fixtures.ts";
 
 test(
-  "LIVE gateway: synthetic three-stage structured analysis (opt-in; no credentials means unrun)",
+  "LIVE gateway: synthetic single-request structured analysis (opt-in; no credentials means unrun)",
   {
     skip: process.env.MATCHMYRESUME_LIVE_TEST !== "1" || !process.env.LOVABLE_API_KEY,
   },
@@ -24,17 +24,17 @@ test(
     try {
       const result = await runAnalysis(inputs, async (stage, schema, system, data) => {
         activeStage = stage;
-        assert.ok(++calls <= 3);
+        assert.ok(++calls <= 1);
         return await generateAnalysisStage({
           model,
           schema,
           system,
           input: data,
-          maxOutputTokens: 2500,
+          maxOutputTokens: 6000,
           signal,
         });
       });
-      assert.equal(calls, 3);
+      assert.equal(calls, 1);
       assert.ok(result.skills.length >= 2, "Expected both synthetic job requirements");
       assert.equal(
         result.warnings.length,

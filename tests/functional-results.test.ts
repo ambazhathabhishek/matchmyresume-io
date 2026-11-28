@@ -270,3 +270,32 @@ test("paraphrasing cannot change spelled metrics or numeric units", () => {
     null,
   );
 });
+
+test("single-request pipeline returns strong, partial and weak results with local factual safeguards", async () => {
+  const { runAnalysis } = await import("../src/lib/ai-workflow.ts");
+  const scores: number[] = [];
+  for (const kind of ["strong", "partial", "weak"] as const) {
+    const scenario = marketingScenario(kind);
+    let calls = 0;
+    const result = await runAnalysis(scenario, async (stage, schema) => {
+      assert.equal(stage, "analysis");
+      calls++;
+      return schema.parse({ requirements: scenario.requirements, draft: scenario.draft });
+    });
+    assert.equal(calls, 1);
+    assert.notEqual(result.matchScore, null);
+    scores.push(result.matchScore!);
+    assert.ok(result.bulletRewrites.length >= 2);
+    assert.ok(result.coverLetter.length > 0);
+    if (kind === "weak") assert.ok(result.skills.every((row) => row.status === "missing"));
+    else assert.ok(result.skills.some((row) => row.status === "strong"));
+    if (kind === "partial") assert.ok(result.recommendations.some((row) => row.kind === "missing"));
+    for (const bullet of result.bulletRewrites)
+      assert.equal(
+        writingRisk(bullet.after, bullet.before, scenario.job, { reviewed: true }),
+        null,
+      );
+  }
+  assert.ok(scores[0] > scores[1] && scores[1] > scores[2]);
+  assert.equal(scores[2], 0);
+});
