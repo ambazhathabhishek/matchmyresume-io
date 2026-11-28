@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { readdir, readFile } from "node:fs/promises";
 import { toJSONAsync } from "seroval";
 import worker from "../.output/server/index.mjs";
-import { inputs, requirements, draft, review } from "../tests/fixtures.ts";
+import { inputs, requirements, draft } from "../tests/fixtures.ts";
 const context = { waitUntil() {}, passThroughOnException() {} };
 const origin = "http://localhost";
 process.env.LOVABLE_API_KEY = "synthetic-test-key";
@@ -13,7 +13,6 @@ const secret = "synthetic_perimeter_secret_" + "a".repeat(40);
 const originalFetch = globalThis.fetch;
 let upstreamAttempts = 0;
 let upstreamMode = "rate";
-let outputIndex = 0;
 const privateSentinel = "SYNTHETIC_PRIVATE_PROVIDER_CONTENT";
 const failureRecords = [];
 const originalInfo = console.info;
@@ -28,10 +27,10 @@ globalThis.fetch = async (url, options) => {
   if (upstreamMode !== "rate") {
     const body = JSON.parse(String(options?.body));
     assert.equal(body.response_format, undefined);
-    let output = [requirements, draft, review][outputIndex++];
+    let output = { requirements, draft };
     if (upstreamMode === "evidence-error") {
-      output = structuredClone(requirements);
-      output.units[0].criteria[0].keyword = "Invented skill";
+      output = { requirements: structuredClone(requirements), draft };
+      output.requirements.units[0].criteria[0].keyword = "Invented skill";
     }
     return Response.json({
       id: "synthetic",
@@ -135,18 +134,16 @@ try {
     if (operation === "analyse") {
       const beforeSuccess = upstreamAttempts;
       upstreamMode = "success";
-      outputIndex = 0;
       const success = await invoke();
       assert.ok(success.includes("alignment-v3"));
       assert.ok(success.includes("Supported API testing."));
-      assert.equal(upstreamAttempts, beforeSuccess + 3);
+      assert.equal(upstreamAttempts, beforeSuccess + 1);
       for (const [mode, code] of [
         ["request-error", "AI_REQUEST_REJECTED"],
         ["bad-json", "AI_INVALID_JSON"],
         ["evidence-error", "AI_INVALID_EVIDENCE"],
       ]) {
         upstreamMode = mode;
-        outputIndex = 0;
         const beforeFailure = upstreamAttempts;
         const failure = await invoke();
         assert.ok(failure.includes(code));
@@ -157,14 +154,14 @@ try {
       assert.ok(
         failureRecords.some(
           (row) =>
-            row.stage === "requirements" &&
+            row.stage === "analysis" &&
             row.httpStatus === 400 &&
             row.code === "AI_REQUEST_REJECTED",
         ),
       );
       assert.ok(
         failureRecords.some(
-          (row) => row.stage === "requirements-validation" && row.code === "AI_INVALID_EVIDENCE",
+          (row) => row.stage === "analysis-validation" && row.code === "AI_INVALID_EVIDENCE",
         ),
       );
       assert.ok(!JSON.stringify(failureRecords).includes(privateSentinel));
@@ -175,7 +172,7 @@ try {
           ),
         );
       console.log(
-        "PASS built worker: three-stage analysis succeeds; request/JSON/evidence errors are distinct, sanitized and never retried",
+        "PASS built worker: single-request analysis succeeds; request/JSON/evidence errors are distinct, sanitized and never retried",
       );
     }
 

@@ -185,7 +185,7 @@ export function buildAnalysis(
       ) {
         status = "uncertain";
         evidenceWarning =
-          "The claim is limited, negated or not independently supported; no positive credit.";
+          "The claim is limited, negated or unsupported by the cited evidence; no positive credit.";
       } else if (!credentialSupported(criterion.keyword, quote)) {
         status = "missing";
         evidenceWarning =

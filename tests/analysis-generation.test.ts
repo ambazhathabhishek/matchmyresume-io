@@ -5,7 +5,7 @@ import { createLovableAiGatewayProvider } from "../src/lib/ai-gateway.server.ts"
 import { configuredAiModel, aiFailureDetails } from "../src/lib/ai-policy.server.ts";
 import { runAnalysis } from "../src/lib/ai-workflow.ts";
 import { RequirementsSchema, DraftSchema } from "../src/lib/analysis-schema.ts";
-import { requirements, draft, review, inputs, fixtureAnalysis } from "./fixtures.ts";
+import { requirements, draft, inputs, fixtureAnalysis } from "./fixtures.ts";
 
 function completion(value: unknown, finishReason = "stop", raw = false) {
   return Response.json({
@@ -28,9 +28,8 @@ function modelFor(fetchImplementation: typeof fetch) {
     fetchImplementation,
   )(configuredAiModel({}));
 }
-test("all three production stages complete through a gateway that rejects strict response schemas", async () => {
+test("one production completion succeeds through a gateway that rejects strict response schemas", async () => {
   const stages: string[] = [];
-  const outputs = [requirements, draft, review];
   const model = modelFor(async (_url, options) => {
     const body = JSON.parse(String(options?.body));
     if (body.response_format)
@@ -39,7 +38,7 @@ test("all three production stages complete through a gateway that rejects strict
         { status: 400 },
       );
     assert.equal(body.model, "google/gemini-3.8-flash");
-    return completion(outputs[stages.length - 1]);
+    return completion({ requirements, draft });
   });
   const result = await runAnalysis(inputs, (stage, schema, system, input) => {
     stages.push(stage);
@@ -51,7 +50,7 @@ test("all three production stages complete through a gateway that rejects strict
       signal: AbortSignal.timeout(1000),
     });
   });
-  assert.deepEqual(stages, ["requirements", "draft", "review"]);
+  assert.deepEqual(stages, ["analysis"]);
   assert.deepEqual(result, fixtureAnalysis());
   assert.ok(result.bulletRewrites.length > 0);
   assert.ok(result.coverLetter.length > 0);
@@ -117,7 +116,7 @@ test("local size/count and source constraints remain mandatory without strict wi
       generateAnalysisStage({
         model: modelFor(async () => {
           calls++;
-          return completion(badRequirements);
+          return completion({ requirements: badRequirements, draft });
         }),
         schema,
         system,
@@ -171,4 +170,76 @@ test("provider model, format, authentication, credit, rate and timeout failures 
   for (const message of ["INVALID_COVERAGE", "INVALID_EVIDENCE", "INVALID_REVIEW"])
     assert.deepEqual(aiFailureDetails(new Error(message)), { code: "AI_INVALID_EVIDENCE" });
   assert.deepEqual(aiFailureDetails(new Error(sentinel)), { code: "ANALYSIS_FAILED" });
+});
+
+test("one completion retains safe writing while rejecting invented metrics, titles and credentials locally", async () => {
+  const proposal = structuredClone(draft);
+  proposal.bullets = [
+    ...proposal.bullets,
+    {
+      sourceUnitId: "r2",
+      suggested: "Led Java development for 10 years as a senior engineer.",
+      reason: "clarity",
+    },
+  ];
+  proposal.paragraphs[0].text += " I hold an AWS certification.";
+  let calls = 0;
+  const result = await runAnalysis(inputs, async (_stage, schema) => {
+    calls++;
+    return schema.parse({ requirements, draft: proposal });
+  });
+  assert.equal(calls, 1);
+  assert.notEqual(result.matchScore, null);
+  assert.ok(result.bulletRewrites.some((row) => row.after === "Supported API testing."));
+  assert.ok(!result.bulletRewrites.some((row) => /10 years|senior engineer/.test(row.after)));
+  assert.ok(result.coverLetter.includes("I supported API testing."));
+  assert.ok(!result.coverLetter.includes("AWS"));
+});
+
+test("single gateway request honors cancellation without retrying", async () => {
+  let attempts = 0;
+  const signal = AbortSignal.timeout(20);
+  const model = modelFor(async (_url, options) => {
+    attempts++;
+    const requestSignal = options!.signal!;
+    return new Promise<Response>((_resolve, reject) => {
+      const cancel = () => reject(requestSignal.reason);
+      if (requestSignal.aborted) cancel();
+      else requestSignal.addEventListener("abort", cancel, { once: true });
+    });
+  });
+  // Node's timeout signal is unref'd; keep the synthetic pending fetch alive.
+  const keepAlive = setInterval(() => {}, 1000);
+  try {
+    await assert.rejects(
+      runAnalysis(inputs, (_stage, schema, system, input) =>
+        generateAnalysisStage({ model, schema, system, input, signal }),
+      ),
+      (error: unknown) => aiFailureDetails(error).code === "TIMEOUT",
+    );
+    assert.equal(attempts, 1);
+  } finally {
+    clearInterval(keepAlive);
+  }
+});
+
+test("single-call extraction normalizes duplicate requirements but never accepts invented source IDs", async () => {
+  const req = structuredClone(requirements);
+  req.units[0].criteria.push(structuredClone(req.units[0].criteria[0]));
+  const proposal = structuredClone(draft);
+  proposal.matches.push({ ...proposal.matches[0], criterionId: "j1:1" });
+  const result = await runAnalysis(inputs, async (_stage, schema) =>
+    schema.parse({ requirements: req, draft: proposal }),
+  );
+  assert.equal(result.skills.length, 2);
+  assert.equal(result.matchScore, 86);
+  for (const change of ["criterion", "resume"] as const) {
+    const bad = structuredClone(draft);
+    if (change === "criterion") bad.matches[0].criterionId = "j999:0";
+    else bad.matches[0].resumeUnitIds = ["r999"];
+    await assert.rejects(
+      runAnalysis(inputs, async (_stage, schema) => schema.parse({ requirements, draft: bad })),
+      /INVALID_EVIDENCE/,
+    );
+  }
 });
