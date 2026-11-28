@@ -34,7 +34,12 @@ test("insufficient usable extraction withholds a score and exact duplicate crite
   }
   const duplicate = copy(requirements);
   duplicate.units[1].criteria[0].keyword = "Java";
-  assert.throws(() => prepareRequirements(duplicate, inputs.job), /INVALID_EVIDENCE/);
+  assert.ok(
+    prepareRequirements(duplicate, inputs.job).criteria.every(
+      (row) => !(row.jobUnitId === duplicate.units[1].unitId && row.keyword === "Java"),
+    ),
+    "a keyword not present in its job unit is dropped",
+  );
   const longJob = "Java experience is required.\nJava experience is required.";
   assert.equal(
     buildAnalysis(
@@ -93,10 +98,10 @@ test("negated, limited and aspirational experience never receives positive credi
 test("whole units prevent arbitrary quotation fragments and missing evidence receives zero", () => {
   const bad = copy(draft);
   bad.matches[0].resumeUnitIds = ["Java experience"];
-  assert.throws(
-    () => buildAnalysis(requirements, bad, review, inputs.resume, inputs.job),
-    /INVALID_EVIDENCE/,
-  );
+  const invalid = buildAnalysis(requirements, bad, review, inputs.resume, inputs.job).skills[0];
+  assert.deepEqual(invalid.resumeUnitIds, [], "unknown citations are not evidence");
+  assert.equal(invalid.resumeQuote, null);
+  assert.notEqual(invalid.status, "strong", "invalid citations earn no positive credit");
   const missing = { ...draft, matches: [draft.matches[1]] };
   assert.equal(
     buildAnalysis(requirements, missing, review, inputs.resume, inputs.job).skills[0].status,

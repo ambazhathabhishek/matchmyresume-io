@@ -111,8 +111,7 @@ test("local size/count and source constraints remain mandatory without strict wi
   const badRequirements = structuredClone(requirements);
   badRequirements.units[0].criteria[0].keyword = "Invented skill";
   let calls = 0;
-  await assert.rejects(
-    runAnalysis(inputs, (_stage, schema, system, input) =>
+  const result = await runAnalysis(inputs, (_stage, schema, system, input) =>
       generateAnalysisStage({
         model: modelFor(async () => {
           calls++;
@@ -123,8 +122,10 @@ test("local size/count and source constraints remain mandatory without strict wi
         input,
         signal: AbortSignal.timeout(1000),
       }),
-    ),
-    /INVALID_EVIDENCE/,
+  );
+  assert.ok(
+    result.skills.every((row) => row.keyword !== "Invented skill"),
+    "a keyword absent from the job text is dropped, never scored",
   );
   assert.equal(calls, 1, "invalid evidence cannot trigger writing/review calls");
 });

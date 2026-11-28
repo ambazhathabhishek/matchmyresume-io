@@ -70,13 +70,19 @@ test("compact parsing rejects conflicting context, broken indices and oversized 
   const scenario = marketingScenario("strong");
   const payload = compactCompletion(scenario.requirements, scenario.draft);
   const requirementId = String(payload.requirements[0][0]);
-  assert.throws(
-    () => expandCompletion({ ...payload, context: [...payload.context, requirementId] }),
-    /INVALID_COVERAGE/,
+  const conflicting = expandCompletion({
+    ...payload,
+    context: [...payload.context, requirementId],
+  });
+  assert.equal(
+    conflicting.requirements.units.find((unit) => unit.unitId === requirementId)?.kind,
+    "requirement",
+    "a requirement unit also listed as context stays a requirement",
   );
-  assert.throws(
-    () => expandCompletion({ ...payload, matches: [[59, "strong", ["r1"]]] }),
-    /INVALID_EVIDENCE/,
+  assert.deepEqual(
+    expandCompletion({ ...payload, matches: [[59, "strong", ["r1"]]] }).draft.matches,
+    [],
+    "a match pointing at no requirement is dropped",
   );
   assert.equal(
     AnalysisCompletionSchema.safeParse({

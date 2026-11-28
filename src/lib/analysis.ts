@@ -37,12 +37,14 @@ export function prepareRequirements(raw: unknown, job: string) {
   const units = sourceUnits(job, "j");
   if (units.length > 120 || units.some((unit) => unit.text.length > 2000))
     throw new Error("DOCUMENT_COMPLEXITY");
+  // Accept valid rows independently: unknown or repeated unit IDs are ignored,
+  // never allowed to discard the rest of an otherwise usable response.
   const ids = new Set<string>();
-  for (const row of parsed.units) {
-    if (!units.some((unit) => unit.id === row.unitId) || ids.has(row.unitId))
-      throw new Error("INVALID_COVERAGE");
+  parsed.units = parsed.units.filter((row) => {
+    if (!units.some((unit) => unit.id === row.unitId) || ids.has(row.unitId)) return false;
     ids.add(row.unitId);
-  }
+    return true;
+  });
   const seen = new Map<string, Criterion>();
   const criteria: Criterion[] = [];
   const coverage = units.map((unit) => {
@@ -52,7 +54,8 @@ export function prepareRequirements(raw: unknown, job: string) {
     if (kind === "requirement" && !row?.criteria.length) kind = "uncertain";
     if (kind !== "context")
       for (const [index, item] of (row?.criteria ?? []).entries()) {
-        if (!containsTerm(unit.text, item.keyword)) throw new Error("INVALID_EVIDENCE");
+        // A keyword absent from its job unit is not job evidence: drop it, never score it.
+        if (!containsTerm(unit.text, item.keyword)) continue;
         const category = requirementCategory(item.keyword, item.category);
         const scope =
           /\boptimi[sz]\w*\b/i.test(unit.text) && /\bcrm\b/i.test(item.keyword)
@@ -106,14 +109,13 @@ export function buildAnalysis(
   const review = ReviewSchema.parse(rawReview);
   const resumeUnits = sourceUnits(resume, "r");
   const jobUnits = sourceUnits(job, "j");
-  if (review.uncoveredJobUnitIds.some((id) => !jobUnits.some((unit) => unit.id === id)))
-    throw new Error("INVALID_REVIEW");
-  if (
-    draft.matches.some(
-      (row) => !prepared.criteria.some((criterion) => criterion.id === row.criterionId),
-    )
-  )
-    throw new Error("INVALID_EVIDENCE");
+  review.uncoveredJobUnitIds = review.uncoveredJobUnitIds.filter((id) =>
+    jobUnits.some((unit) => unit.id === id),
+  );
+  // Matches for unknown criteria cannot earn credit; ignore them individually.
+  draft.matches = draft.matches.filter((row) =>
+    prepared.criteria.some((criterion) => criterion.id === row.criterionId),
+  );
   const coverage = prepared.coverage.map((unit) => ({
     ...unit,
     kind:
@@ -161,10 +163,11 @@ export function buildAnalysis(
     const match = rows.length === 1 ? rows[0] : null;
     let status = match?.status ?? "uncertain";
     let evidenceWarning: string | null = null;
-    const selected = match?.resumeUnitIds.length
-      ? resolveSources(match.resumeUnitIds, resumeUnits)
-      : [];
-    if (!selected) throw new Error("INVALID_EVIDENCE");
+    // Invalid citations mean no evidence (and so no positive credit), not a failed analysis.
+    const selected =
+      (match?.resumeUnitIds.length
+        ? resolveSources([...new Set(match.resumeUnitIds)], resumeUnits)
+        : []) ?? [];
     const quote = selected.map((unit) => unit.text).join("\n");
     const verdicts = review.matches.filter((row) => row.criterionId === criterion.id);
     const verdict = verdicts.length === 1 ? verdicts[0] : null;

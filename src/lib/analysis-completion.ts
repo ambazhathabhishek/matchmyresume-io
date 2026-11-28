@@ -57,15 +57,16 @@ export function expandCompletion(raw: unknown) {
     unit.criteria.push({ keyword, category, priority });
   }
   for (const unitId of compact.context) {
-    if (units.some((unit) => unit.unitId === unitId)) throw new Error("INVALID_COVERAGE");
+    // A unit already listed as a requirement stays a requirement; ignore the conflict.
+    if (units.some((unit) => unit.unitId === unitId)) continue;
     units.push({ unitId, kind: "context", criteria: [] });
   }
   const requirements = RequirementsSchema.parse({ targetRole: compact.role, units });
   const draft = DraftSchema.parse({
-    matches: compact.matches.map(([index, status, resumeUnitIds]) => {
+    matches: compact.matches.flatMap(([index, status, resumeUnitIds]) => {
       const criterionId = criterionIds[index];
-      if (!criterionId) throw new Error("INVALID_EVIDENCE");
-      return { criterionId, status, resumeUnitIds };
+      // A match pointing at no requirement is dropped; that requirement stays unscored.
+      return criterionId ? [{ criterionId, status, resumeUnitIds }] : [];
     }),
     bullets: compact.bullets.map(([sourceUnitId, suggested, reason]) => ({
       sourceUnitId,
@@ -90,16 +91,40 @@ export function normalizeCompletion(
   report?: (paths: string[]) => void,
 ) {
   const issues: { path: PropertyKey[] }[] = [];
-  const core = AnalysisCompletionSchema.omit({
-    matches: true,
-    bullets: true,
-    letter: true,
-  }).safeParse(raw);
-  if (!core.success) {
-    report?.(validationPaths(core.error.issues));
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
+    report?.(["output"]);
     throw new Error("AI_INVALID_OUTPUT");
   }
   const value = raw as Record<string, unknown>;
+  // Accept each requirement/context row independently; invalid rows are dropped
+  // and reported, so one malformed row cannot reject the whole analysis.
+  const shape = AnalysisCompletionSchema.shape;
+  const roleResult = shape.role.safeParse(value.role);
+  if (!roleResult.success) issues.push({ path: ["role"] });
+  // Original requirement index -> index after invalid rows are dropped.
+  const requirementIndex = new Map<number, number>();
+  const keep = <T>(field: string, list: unknown, schema: z.ZodType<T>, limit: number) => {
+    if (!Array.isArray(list)) {
+      issues.push({ path: [field] });
+      return [] as T[];
+    }
+    const kept: T[] = [];
+    for (const [index, row] of list.entries()) {
+      const result = schema.safeParse(row);
+      if (result.success && kept.length < limit) {
+        if (field === "requirements") requirementIndex.set(index, kept.length);
+        kept.push(result.data);
+      } else issues.push({ path: [field, index] });
+    }
+    return kept;
+  };
+  const core = {
+    data: {
+      role: roleResult.success ? roleResult.data : null,
+      requirements: keep("requirements", value.requirements, shape.requirements.element, 60),
+      context: keep("context", value.context, shape.context.element, 120),
+    },
+  };
   const refs = (rawIds: unknown[], units: SourceUnit[], keyword: string, quote: string) => {
     const ids = [
       ...new Set(
@@ -159,10 +184,8 @@ export function normalizeCompletion(
     60,
     (rawRow, index) => {
       if (!Array.isArray(rawRow) || rawRow.length !== 3) return rawRow;
-      const requirement =
-        typeof rawRow[0] === "number" && Number.isInteger(rawRow[0])
-          ? core.data.requirements[rawRow[0]]
-          : undefined;
+      const mapped = typeof rawRow[0] === "number" ? requirementIndex.get(rawRow[0]) : undefined;
+      const requirement = mapped === undefined ? undefined : core.data.requirements[mapped];
       if (!requirement) {
         issues.push({ path: ["matches", index, 0] });
         return null;
@@ -172,7 +195,7 @@ export function normalizeCompletion(
       const ids = refs(rawRow[2], resumeUnits, requirement[1], quote);
       if (JSON.stringify(ids) !== JSON.stringify(rawRow[2]))
         issues.push({ path: ["matches", index, 2] });
-      return [rawRow[0], rawRow[1], ids];
+      return [mapped, rawRow[1], ids];
     },
   );
   const bullets = rows("bullets", AnalysisCompletionSchema.shape.bullets.element, 5, (row) =>
