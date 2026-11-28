@@ -43,15 +43,91 @@ export function aiServiceStatus(
   return null;
 }
 
+// Return only allowlisted codes and an integer status. Never copy provider messages,
+// response bodies, headers, generated text, Zod issues or arbitrary cause data to logs.
+export function aiFailureDetails(error: unknown): { code: string; httpStatus?: number } {
+  const chain: {
+    name?: unknown;
+    message?: unknown;
+    statusCode?: unknown;
+    status?: unknown;
+    code?: unknown;
+    cause?: unknown;
+    finishReason?: unknown;
+    responseBody?: unknown;
+  }[] = [];
+  let current = error;
+  for (let depth = 0; depth < 4 && current && typeof current === "object"; depth++) {
+    const item = current as (typeof chain)[number];
+    chain.push(item);
+    current = item.cause;
+  }
+  const rawStatus = chain
+    .map((item) => item.statusCode ?? item.status)
+    .find(
+      (status) =>
+        typeof status === "number" && Number.isInteger(status) && status >= 400 && status <= 599,
+    );
+  const status = typeof rawStatus === "number" ? rawStatus : undefined;
+  const details = (code: string) => ({
+    code,
+    ...(status === undefined ? {} : { httpStatus: status }),
+  });
+  if (chain.some((item) => item.name === "AbortError" || item.name === "TimeoutError"))
+    return details("TIMEOUT");
+  for (const item of chain) {
+    if (
+      [
+        "RATE_LIMIT",
+        "DOCUMENT_COMPLEXITY",
+        "AI_INVALID_JSON",
+        "AI_INVALID_OUTPUT",
+        "AI_OUTPUT_LIMIT",
+        "AI_CONTENT_FILTER",
+      ].includes(String(item.message))
+    )
+      return details(String(item.message));
+    if (["INVALID_EVIDENCE", "INVALID_COVERAGE", "INVALID_REVIEW"].includes(String(item.message)))
+      return details("AI_INVALID_EVIDENCE");
+    if (item.finishReason === "length") return details("AI_OUTPUT_LIMIT");
+  }
+  if (status === 429) return details("RATE_LIMIT");
+  if (status === 402) return details("NO_CREDITS");
+  if (status === 401 || status === 403) return details("AI_AUTH_FAILED");
+  if (status === 404) return details("AI_MODEL_UNAVAILABLE");
+  // Providers sometimes identify a missing model with 400 rather than 404. Inspect
+  // only standard machine fields; their contents are never returned or logged.
+  if (status === 400 || status === 422) {
+    for (const item of chain) {
+      if (typeof item.responseBody !== "string" || item.responseBody.length > 8192) continue;
+      try {
+        const body = JSON.parse(item.responseBody);
+        if (
+          ["model_not_found", "invalid_model", "unsupported_model"].includes(body?.error?.code) ||
+          body?.error?.param === "model"
+        )
+          return details("AI_MODEL_UNAVAILABLE");
+      } catch {
+        /* An opaque provider error is still a request rejection. */
+      }
+    }
+    return details("AI_REQUEST_REJECTED");
+  }
+  if (status !== undefined && status >= 500) return details("AI_PROVIDER_UNAVAILABLE");
+  if (chain.some((item) => item.name === "AI_JSONParseError")) return details("AI_INVALID_JSON");
+  if (
+    chain.some((item) =>
+      ["AI_TypeValidationError", "AI_NoObjectGeneratedError", "ZodError"].includes(
+        String(item.name),
+      ),
+    )
+  )
+    return details("AI_INVALID_OUTPUT");
+  return details("ANALYSIS_FAILED");
+}
+
 export function publicAiError(error: unknown): Error {
-  if (error instanceof Error && ["RATE_LIMIT", "DOCUMENT_COMPLEXITY"].includes(error.message))
-    return new Error(error.message);
-  const e = error as { statusCode?: number; status?: number; name?: string } | null;
-  const status = e?.statusCode ?? e?.status;
-  if (status === 429) return new Error("RATE_LIMIT");
-  if (status === 402) return new Error("NO_CREDITS");
-  if (e?.name === "AbortError" || e?.name === "TimeoutError") return new Error("TIMEOUT");
-  return new Error("ANALYSIS_FAILED");
+  return new Error(aiFailureDetails(error).code);
 }
 
 // Shared demo budget per server instance. No user identifiers or document content retained.

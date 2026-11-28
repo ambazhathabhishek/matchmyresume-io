@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { generateText, Output } from "ai";
+import { generateAnalysisStage } from "../src/lib/analysis-generation.server.ts";
 import { createLovableAiGatewayProvider } from "../src/lib/ai-gateway.server.ts";
 import { RequirementsSchema } from "../src/lib/analysis-schema.ts";
 import { prepareRequirements } from "../src/lib/analysis.ts";
@@ -27,7 +27,7 @@ function completion(content: string) {
     usage: { prompt_tokens: 10, completion_tokens: 10, total_tokens: 20 },
   });
 }
-test("the configured gateway supports the structured-output SDK path with a synthetic response", async () => {
+test("production generation uses gateway chat transport with explicit shape and mandatory local validation", async () => {
   let calls = 0;
   const gateway = createLovableAiGatewayProvider("synthetic-test-key", async (url, options) => {
     calls++;
@@ -35,7 +35,14 @@ test("the configured gateway supports the structured-output SDK path with a synt
     assert.equal(new Headers(options?.headers).get("Lovable-API-Key"), "synthetic-test-key");
     const body = JSON.parse(String(options?.body));
     assert.equal(body.model, AI_MODEL);
-    assert.equal(body.response_format.type, "json_schema");
+    assert.equal(body.response_format, undefined);
+    assert.equal(body.max_tokens, 6000);
+    assert.equal(body.temperature, 0);
+    assert.ok(
+      body.messages.some(
+        (m: { content: unknown }) => typeof m.content === "string" && m.content.includes('"units"'),
+      ),
+    );
     assert.ok(
       body.messages.some(
         (m: { content: unknown }) =>
@@ -44,15 +51,15 @@ test("the configured gateway supports the structured-output SDK path with a synt
     );
     return completion(JSON.stringify(fixture));
   });
-  const result = await generateText({
+  const result = await generateAnalysisStage({
     model: gateway(AI_MODEL),
     system: REQUIREMENTS_PROMPT,
-    prompt: JSON.stringify({ resume, job }),
-    output: Output.object({ schema: RequirementsSchema }),
-    maxRetries: 0,
+    input: { resume, job },
+    schema: RequirementsSchema,
+    signal: AbortSignal.timeout(1000),
   });
   assert.equal(calls, 1);
-  assert.equal(prepareRequirements(result.output, job).criteria[0].keyword, "Java");
+  assert.equal(prepareRequirements(result, job).criteria[0].keyword, "Java");
 });
 test("malformed provider output fails validation instead of producing a score", async () => {
   const gateway = createLovableAiGatewayProvider("synthetic-test-key", async () =>
@@ -60,16 +67,17 @@ test("malformed provider output fails validation instead of producing a score", 
   );
   await assert.rejects(async () => {
     try {
-      await generateText({
+      await generateAnalysisStage({
         model: gateway(AI_MODEL),
-        prompt: "Synthetic test",
-        output: Output.object({ schema: RequirementsSchema }),
-        maxRetries: 0,
+        system: REQUIREMENTS_PROMPT,
+        input: { resume, job },
+        schema: RequirementsSchema,
+        signal: AbortSignal.timeout(1000),
       });
     } catch (error) {
       throw publicAiError(error);
     }
-  }, /ANALYSIS_FAILED/);
+  }, /AI_INVALID_OUTPUT/);
 });
 
 test("server model override is explicit, shared and never inferred from a dashboard label", () => {
