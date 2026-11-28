@@ -27,17 +27,40 @@ export const analyseResume = createServerFn({ method: "POST" })
       const model = createLovableAiGatewayProvider(process.env.LOVABLE_API_KEY!)(
         configuredAiModel(process.env),
       );
-      const analysis = await runAnalysis(data, async (currentStage, schema, system, input) => {
-        stage = currentStage;
-        const release = aiBudget.acquire();
-        try {
-          const result = await generateAnalysisStage({ model, schema, system, input, signal });
-          stage = `${currentStage}-validation`;
-          return result;
-        } finally {
-          release();
-        }
-      });
+      const onValidation = (validationPaths: string[]) =>
+        console.info(
+          JSON.stringify({
+            operation: "analysis",
+            requestId,
+            durationMs: Date.now() - started,
+            stage: "analysis-validation",
+            code: "AI_OUTPUT_VALIDATION",
+            validationPaths,
+          }),
+        );
+      const analysis = await runAnalysis(
+        data,
+        async (currentStage, schema, system, input, normalize) => {
+          stage = currentStage;
+          const release = aiBudget.acquire();
+          try {
+            const result = await generateAnalysisStage({
+              model,
+              schema,
+              system,
+              input,
+              signal,
+              normalize,
+              onValidation,
+            });
+            stage = `${currentStage}-validation`;
+            return result;
+          } finally {
+            release();
+          }
+        },
+        onValidation,
+      );
       return { ok: true as const, analysis };
     } catch (error) {
       const { code, httpStatus } = aiFailureDetails(signal.aborted ? signal.reason : error);

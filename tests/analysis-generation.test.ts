@@ -223,7 +223,7 @@ test("single gateway request honors cancellation without retrying", async () => 
   }
 });
 
-test("single-call extraction normalizes duplicate requirements but never accepts invented source IDs", async () => {
+test("single-call extraction normalizes duplicates and gives invalid evidence no credit", async () => {
   const req = structuredClone(requirements);
   req.units[0].criteria.push(structuredClone(req.units[0].criteria[0]));
   const proposal = structuredClone(draft);
@@ -237,17 +237,131 @@ test("single-call extraction normalizes duplicate requirements but never accepts
     const bad = structuredClone(draft);
     if (change === "criterion") bad.matches[0].criterionId = "j999:0";
     else bad.matches[0].resumeUnitIds = ["r999"];
-    await assert.rejects(
-      runAnalysis(inputs, async (_stage, schema) =>
-        schema.parse({
-          ...compactCompletion(requirements, bad),
-          matches:
-            change === "criterion"
-              ? [[59, "strong", ["r2"]]]
-              : compactCompletion(requirements, bad).matches,
-        }),
-      ),
-      /INVALID_EVIDENCE/,
+    const recovered = await runAnalysis(inputs, async (_stage, schema) =>
+      schema.parse({
+        ...compactCompletion(requirements, bad),
+        matches:
+          change === "criterion"
+            ? [[59, "strong", ["r2"]]]
+            : compactCompletion(requirements, bad).matches,
+      }),
     );
+    assert.equal(
+      recovered.skills.length,
+      2,
+      "invalid optional evidence must not remove requirements from the denominator",
+    );
+    assert.equal(recovered.skills[0].status, "uncertain");
+    assert.deepEqual(recovered.skills[0].resumeUnitIds, []);
+    assert.ok(recovered.matchScore! < 86, "invalid references cannot inflate the estimate");
   }
+});
+
+test("exact live four-reference transferable match survives strict gateway response validation", async () => {
+  const resumeLines = Array.from(
+    { length: 31 },
+    (_, index) => `Prepared project ${index + 1} administrative records.`,
+  );
+  resumeLines[25] = "Managed Salesforce workflows for customer outreach.";
+  resumeLines[26] = "Supported LeadSquared customer outreach workflows.";
+  resumeLines[29] = "Maintained payroll records.";
+  resumeLines[30] = "Managed CRM workflows for customer outreach.";
+  const documents = {
+    resume: resumeLines.join("\n"),
+    job: "Java experience is required.\nAPI testing experience is preferred.\nCRM management is required.",
+  };
+  const payload = {
+    requirements: [
+      ["j1", "Java", "tools", "required"],
+      ["j2", "API", "tools", "preferred"],
+      ["j3", "CRM", "tools", "required"],
+    ],
+    context: [],
+    matches: [
+      [0, "missing", []],
+      [1, "missing", []],
+      [2, "transferable", ["r26", "r27", "r30", "r31"]],
+    ],
+    bullets: [],
+    letter: [],
+  };
+  const paths: string[][] = [];
+  let calls = 0;
+  const result = await runAnalysis(
+    documents,
+    (_stage, schema, system, input, normalize) =>
+      generateAnalysisStage({
+        model: modelFor(async () => {
+          calls++;
+          return completion(payload);
+        }),
+        schema,
+        system,
+        input,
+        normalize,
+        signal: AbortSignal.timeout(1000),
+      }),
+    (value) => paths.push(value),
+  );
+  assert.equal(calls, 1);
+  assert.notEqual(result.matchScore, null);
+  const match = result.skills.find((row) => row.keyword === "CRM")!;
+  assert.equal(match.status, "transferable");
+  assert.deepEqual(match.resumeUnitIds, ["r31", "r26", "r27"]);
+  assert.ok(!match.resumeQuote!.includes("payroll"));
+  assert.ok(paths.flat().includes("matches.2.2"));
+});
+
+test("invalid optional matches, bullets and letter paragraphs cannot discard valid rows", async () => {
+  const payload = compactCompletion(requirements, draft);
+  const mixed = {
+    ...payload,
+    matches: [...payload.matches, [59, "strong", ["r999"]], ["__proto__", "strong", []]],
+    bullets: [...payload.bullets, ["r1", 123, "clarity"], ["r999", "Unsupported text", "clarity"]],
+    letter: [
+      ...payload.letter,
+      ["x".repeat(1501), "r1", ["j2"]],
+      ["Unsupported paragraph", "r999", ["j2"]],
+    ],
+  };
+  const paths: string[][] = [];
+  const result = await runAnalysis(
+    inputs,
+    (_stage, schema, system, input, normalize) =>
+      generateAnalysisStage({
+        model: modelFor(async () => completion(mixed)),
+        schema,
+        system,
+        input,
+        normalize,
+        signal: AbortSignal.timeout(1000),
+      }),
+    (value) => paths.push(value),
+  );
+  assert.equal(result.matchScore, fixtureAnalysis().matchScore);
+  assert.ok(result.bulletRewrites.some((row) => row.after === "Supported API testing."));
+  assert.ok(result.coverLetter.includes("I supported API testing."));
+  assert.ok(!result.coverLetter.includes("Unsupported"));
+  for (const field of ["matches", "bullets", "letter"])
+    assert.ok(paths.flat().some((path) => path.startsWith(field)));
+});
+
+test("strict validation diagnostics contain only sanitized field paths", async () => {
+  const { validationPaths } = await import("../src/lib/validation-diagnostics.ts");
+  const sentinel = "SYNTHETIC_PRIVATE_DOCUMENT_OR_SECRET";
+  assert.deepEqual(validationPaths([{ path: [sentinel, "matches", 2, 2] }]), ["field.matches.2.2"]);
+  const paths: string[][] = [];
+  await assert.rejects(
+    generateAnalysisStage({
+      model: modelFor(async () => completion({ units: [{ unitId: sentinel, kind: sentinel }] })),
+      schema: RequirementsSchema,
+      system: "Synthetic",
+      input: {},
+      signal: AbortSignal.timeout(1000),
+      onValidation: (value) => paths.push(value),
+    }),
+    /AI_INVALID_OUTPUT/,
+  );
+  assert.ok(paths.flat().includes("units.0.kind"));
+  assert.ok(!JSON.stringify(paths).includes(sentinel));
 });

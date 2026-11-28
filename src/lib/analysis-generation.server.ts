@@ -1,5 +1,6 @@
 import { generateText, type LanguageModel } from "ai";
 import type { z } from "zod";
+import { validationPaths } from "./validation-diagnostics.ts";
 import { providerSchema } from "./provider-schema.ts";
 
 export const ANALYSIS_OUTPUT_TOKENS = 8192;
@@ -13,6 +14,8 @@ export async function generateAnalysisStage<T>({
   input,
   signal,
   maxOutputTokens = ANALYSIS_OUTPUT_TOKENS,
+  normalize,
+  onValidation,
 }: {
   model: LanguageModel;
   schema: z.ZodType<T>;
@@ -20,6 +23,8 @@ export async function generateAnalysisStage<T>({
   input: unknown;
   signal: AbortSignal;
   maxOutputTokens?: number;
+  normalize?: (value: unknown) => unknown;
+  onValidation?: (paths: string[]) => void;
 }): Promise<T> {
   const result = await generateText({
     model,
@@ -40,7 +45,10 @@ export async function generateAnalysisStage<T>({
   } catch {
     throw new Error("AI_INVALID_JSON");
   }
-  const parsed = schema.safeParse(value);
-  if (!parsed.success) throw new Error("AI_INVALID_OUTPUT");
+  const parsed = schema.safeParse(normalize ? normalize(value) : value);
+  if (!parsed.success) {
+    onValidation?.(validationPaths(parsed.error.issues));
+    throw new Error("AI_INVALID_OUTPUT");
+  }
   return parsed.data;
 }

@@ -1,5 +1,9 @@
 import { z } from "zod";
-import { AnalysisCompletionSchema, expandCompletion } from "./analysis-completion.ts";
+import {
+  AnalysisCompletionSchema,
+  expandCompletion,
+  normalizeCompletion,
+} from "./analysis-completion.ts";
 import { prepareRequirements, buildAnalysis } from "./analysis.ts";
 import { sourceUnits, containsTerm, semanticRelation } from "./evidence.ts";
 import { writingRisk, resolveSources } from "./writing.ts";
@@ -21,8 +25,13 @@ export type StructuredCall = <T>(
   schema: z.ZodType<T>,
   system: string,
   data: unknown,
+  normalize?: (raw: unknown) => unknown,
 ) => Promise<T>;
-export async function runAnalysis(input: { resume: string; job: string }, call: StructuredCall) {
+export async function runAnalysis(
+  input: { resume: string; job: string },
+  call: StructuredCall,
+  onValidation?: (paths: string[]) => void,
+) {
   const jobUnits = sourceUnits(input.job, "j");
   const resumeUnits = sourceUnits(input.resume, "r");
   if (
@@ -31,11 +40,20 @@ export async function runAnalysis(input: { resume: string; job: string }, call: 
     [...jobUnits, ...resumeUnits].some((unit) => unit.text.length > 2000)
   )
     throw new Error("DOCUMENT_COMPLEXITY");
+  const normalize = (raw: unknown) => normalizeCompletion(raw, resumeUnits, jobUnits, onValidation);
   const completion = expandCompletion(
-    await call("analysis", AnalysisCompletionSchema, ANALYSIS_PROMPT, {
-      jobUnits: jobUnits.map(({ id, text }) => ({ id, text })),
-      resumeUnits: resumeUnits.map(({ id, text }) => ({ id, text })),
-    }),
+    normalize(
+      await call(
+        "analysis",
+        AnalysisCompletionSchema,
+        ANALYSIS_PROMPT,
+        {
+          jobUnits: jobUnits.map(({ id, text }) => ({ id, text })),
+          resumeUnits: resumeUnits.map(({ id, text }) => ({ id, text })),
+        },
+        normalize,
+      ),
+    ),
   );
   const { requirements } = completion;
   const prepared = prepareRequirements(requirements, input.job);
