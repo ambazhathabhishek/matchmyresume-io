@@ -6,11 +6,31 @@ import {
   ReviewSchema,
   RUBRIC_VERSION,
   type Criterion,
-  type SourceUnit,
 } from "./analysis-schema.ts";
-import { sourceUnits, contextFor, containsTerm, ambiguousEvidence } from "./evidence.ts";
-import { writingRisk, approvedWriting, resolveSources } from "./writing.ts";
+import {
+  sourceUnits,
+  contextFor,
+  containsTerm,
+  ambiguousEvidence,
+  clearlyContextual,
+  requirementLike,
+  qualificationContext,
+  matchAmbiguous,
+  semanticRelation,
+  requirementCategory,
+  credentialSupported,
+} from "./evidence.ts";
+import { writingRisk, approvedWriting, resolveSources, conservativeRewrite } from "./writing.ts";
 export { containsTerm } from "./evidence.ts";
+export const MATCH_CREDIT = {
+  strong: 1,
+  partial: 0.5,
+  transferable: 0.25,
+  missing: 0,
+  uncertain: 0,
+} as const;
+export const MIN_USABLE_CRITERIA = 2;
+export const MIN_USABLE_COVERAGE = 0.5;
 
 export function prepareRequirements(raw: unknown, job: string) {
   const parsed = RequirementsSchema.parse(raw);
@@ -18,52 +38,60 @@ export function prepareRequirements(raw: unknown, job: string) {
   if (units.length > 120 || units.some((unit) => unit.text.length > 2000))
     throw new Error("DOCUMENT_COMPLEXITY");
   const ids = new Set<string>();
-  const warnings: string[] = [];
-  const keywords = new Set<string>();
-  const criteria: Criterion[] = [];
   for (const row of parsed.units) {
     if (!units.some((unit) => unit.id === row.unitId) || ids.has(row.unitId))
       throw new Error("INVALID_COVERAGE");
     ids.add(row.unitId);
   }
+  const seen = new Map<string, Criterion>();
+  const criteria: Criterion[] = [];
   const coverage = units.map((unit) => {
     const row = parsed.units.find((row) => row.unitId === unit.id);
-    let kind = row?.kind ?? "uncertain";
+    let kind = clearlyContextual(unit.text) ? ("context" as const) : (row?.kind ?? "uncertain");
+    if (kind === "context" && requirementLike(unit.text)) kind = "uncertain";
     if (kind === "requirement" && !row?.criteria.length) kind = "uncertain";
-    if (kind !== "requirement" && row?.criteria.length) kind = "uncertain";
-    const heading = /^(requirements|qualifications|responsibilities|preferred|skills)\s*:?$/i.test(
-      unit.text,
-    );
-    if (
-      kind === "context" &&
-      !heading &&
-      /\b(must|required|experience|proficien\w*|knowledge|years|degree|certif\w*|responsib\w*|develop\w*|maintain\w*|manage\w*)\b/i.test(
-        unit.text,
-      )
-    )
-      kind = "uncertain";
-    if (kind === "uncertain")
-      warnings.push(
-        `${unit.id}: requirement coverage needs clarification. Edit the job text and analyse again.`,
-      );
-    for (const [index, item] of (row?.criteria ?? []).entries()) {
-      if (!containsTerm(unit.text, item.keyword)) throw new Error("INVALID_EVIDENCE");
-      const key = item.keyword.toLowerCase();
-      if (keywords.has(key))
-        warnings.push(`${unit.id}: duplicate requirement keyword needs consolidation.`);
-      keywords.add(key);
-      criteria.push({
-        ...item,
-        id: `${unit.id}:${index}`,
-        jobUnitId: unit.id,
-        jobQuote: unit.text,
-      });
-    }
+    if (kind !== "context")
+      for (const [index, item] of (row?.criteria ?? []).entries()) {
+        if (!containsTerm(unit.text, item.keyword)) throw new Error("INVALID_EVIDENCE");
+        const category = requirementCategory(item.keyword, item.category);
+        const scope =
+          /\boptimi[sz]\w*\b/i.test(unit.text) && /\bcrm\b/i.test(item.keyword)
+            ? ":optimization"
+            : "";
+        const key = `${item.keyword.toLowerCase().replace(/\s+/g, " ")}${scope}`;
+        const criterion = {
+          ...item,
+          category,
+          id: `${unit.id}:${index}`,
+          jobUnitId: unit.id,
+          jobQuote: unit.text,
+        };
+        const previous = seen.get(key);
+        if (previous) {
+          if (previous.priority === "preferred" && item.priority === "required") {
+            criteria[criteria.indexOf(previous)] = criterion;
+            seen.set(key, criterion);
+          }
+          continue;
+        }
+        seen.set(key, criterion);
+        criteria.push(criterion);
+      }
     return { ...unit, kind };
   });
   if (criteria.length > 60) throw new Error("DOCUMENT_COMPLEXITY");
-  if (!criteria.length) warnings.push("No scorable requirements were identified.");
-  return { criteria, coverage, warnings };
+  const warnings = coverage.some((unit) => unit.kind === "uncertain")
+    ? [
+        "Some job content is unresolved. Its uncertainty is reported separately and reduces coverage confidence.",
+      ]
+    : [];
+  if (!criteria.length) warnings.push("No usable candidate requirements were identified.");
+  return {
+    criteria,
+    coverage,
+    warnings,
+    targetRole: parsed.targetRole && containsTerm(job, parsed.targetRole) ? parsed.targetRole : "",
+  };
 }
 
 export function buildAnalysis(
@@ -78,19 +106,56 @@ export function buildAnalysis(
   const review = ReviewSchema.parse(rawReview);
   const resumeUnits = sourceUnits(resume, "r");
   const jobUnits = sourceUnits(job, "j");
-  const warnings = [...prepared.warnings];
   if (review.uncoveredJobUnitIds.some((id) => !jobUnits.some((unit) => unit.id === id)))
     throw new Error("INVALID_REVIEW");
-  if (review.uncoveredJobUnitIds.length)
-    warnings.push(
-      "The independent review found incomplete or uncertain job coverage. Revise the job requirements before scoring.",
-    );
   if (
     draft.matches.some(
       (row) => !prepared.criteria.some((criterion) => criterion.id === row.criterionId),
     )
   )
     throw new Error("INVALID_EVIDENCE");
+  const coverage = prepared.coverage.map((unit) => ({
+    ...unit,
+    kind:
+      review.uncoveredJobUnitIds.includes(unit.id) && !clearlyContextual(unit.text)
+        ? ("uncertain" as const)
+        : unit.kind,
+  }));
+  const contributes = (id: string) =>
+    prepared.criteria.some((criterion) => criterion.jobUnitId === id);
+  const usableUnits = coverage.filter(
+    (unit) => unit.kind === "requirement" && contributes(unit.id),
+  ).length;
+  const duplicateUnits = coverage.filter(
+    (unit) => unit.kind === "requirement" && !contributes(unit.id),
+  ).length;
+  const unresolvedUnits = coverage.filter((unit) => unit.kind === "uncertain").length;
+  const ratio = usableUnits + unresolvedUnits ? usableUnits / (usableUnits + unresolvedUnits) : 0;
+  const usableCriteria = prepared.criteria.filter(
+    (criterion) => coverage.find((unit) => unit.id === criterion.jobUnitId)?.kind === "requirement",
+  ).length;
+  const sufficient =
+    usableCriteria >= MIN_USABLE_CRITERIA &&
+    ratio >= MIN_USABLE_COVERAGE &&
+    (resume.match(/[\p{L}\p{N}]+/gu)?.length ?? 0) >= 6;
+  const coverageSummary = {
+    usableUnits,
+    unresolvedUnits,
+    contextUnits: coverage.filter((unit) => unit.kind === "context").length,
+    duplicateUnits,
+    usableCriteria,
+    ratio,
+    sufficient,
+  };
+  const warnings = unresolvedUnits
+    ? [
+        "Some job content needs review. The provisional estimate includes a coverage reduction; inspect the excerpts below.",
+      ]
+    : [];
+  if (!sufficient)
+    warnings.push(
+      "Add a more detailed resume and at least two distinct candidate requirements, with half or more of the relevant job content usable for assessment.",
+    );
   const skills = prepared.criteria.map((criterion) => {
     const rows = draft.matches.filter((row) => row.criterionId === criterion.id);
     const match = rows.length === 1 ? rows[0] : null;
@@ -101,45 +166,81 @@ export function buildAnalysis(
       : [];
     if (!selected) throw new Error("INVALID_EVIDENCE");
     const quote = selected.map((unit) => unit.text).join("\n");
-    const context = selected.map((unit) => contextFor(resumeUnits, unit.id)).join("\n");
     const verdicts = review.matches.filter((row) => row.criterionId === criterion.id);
-    if (!match || status === "uncertain")
-      evidenceWarning = "Evidence assessment is incomplete or uncertain; no positive credit.";
-    else if (
-      status !== "missing" &&
-      (!quote ||
-        verdicts.length !== 1 ||
-        !verdicts[0].supported ||
-        ambiguousEvidence(context, criterion.keyword))
+    const verdict = verdicts.length === 1 ? verdicts[0] : null;
+    const relation = semanticRelation(criterion.keyword, criterion.jobQuote, quote);
+    if (
+      !match ||
+      coverage.find((unit) => unit.id === criterion.jobUnitId)?.kind !== "requirement"
     ) {
       status = "uncertain";
-      evidenceWarning = "Context, negation or relevance could not be verified; no positive credit.";
+      evidenceWarning = "Requirement extraction or evidence is incomplete; no positive credit.";
+    } else if (status !== "missing" && status !== "uncertain") {
+      if (
+        !quote ||
+        !verdict?.supported ||
+        verdict.relation === "unsupported" ||
+        verdict.relation === "uncertain" ||
+        matchAmbiguous(resumeUnits, match.resumeUnitIds, criterion.keyword)
+      ) {
+        status = "uncertain";
+        evidenceWarning =
+          "The claim is limited, negated or not independently supported; no positive credit.";
+      } else if (!credentialSupported(criterion.keyword, quote)) {
+        status = "missing";
+        evidenceWarning =
+          "The required credential is not established by the cited resume evidence.";
+      } else if (
+        /^(?:Java|JavaScript|SQL|NoSQL|Python|Rust|C#|C\+\+|Salesforce|LeadSquared|HubSpot|Kubernetes|AWS|Azure)$/i.test(
+          criterion.keyword,
+        ) &&
+        !containsTerm(quote, criterion.keyword)
+      ) {
+        status = verdict.relation === "transferable" ? "transferable" : "missing";
+        evidenceWarning =
+          "Related experience does not establish this specific technology or platform.";
+      } else if (relation === "unrelated") {
+        status = "missing";
+        evidenceWarning = "The selected experience does not establish this requirement.";
+      } else if (verdict.relation === "transferable") {
+        status = "transferable";
+      } else if (relation === "partial") {
+        status = "partial";
+        evidenceWarning =
+          "Relevant experience is shown, but the more advanced requirement needs stronger evidence.";
+      } else if (
+        status === "strong" &&
+        !containsTerm(quote, criterion.keyword) &&
+        relation !== "equivalent" &&
+        verdict.relation !== "equivalent" &&
+        verdict.relation !== "direct"
+      ) {
+        status = "partial";
+        evidenceWarning =
+          "Relevant experience is supported, but equivalence to the full requirement is not established.";
+      }
     }
-    if (status === "strong" && !containsTerm(quote, criterion.keyword)) status = "partial";
     if (
       /^[CR]$/i.test(criterion.keyword) &&
       ambiguousEvidence(criterion.jobQuote, criterion.keyword)
     ) {
       status = "uncertain";
       evidenceWarning =
-        "Single-character skill needs explicit technical context; no positive credit.";
+        "A single-character skill needs explicit technical context; no positive credit.";
     }
     return {
       ...criterion,
       status,
       resumeUnitIds: selected.map((unit) => unit.id),
       resumeQuote: quote || null,
-      evidenceWarning,
+      evidenceWarning: evidenceWarning || match?.explanation || null,
     };
   });
   const breakdown = Object.entries(CATEGORIES).map(([category, spec]) => {
     const rows = skills.filter((row) => row.category === category);
     const total = rows.reduce((sum, row) => sum + (row.priority === "required" ? 1 : 0.25), 0);
     const earned = rows.reduce(
-      (sum, row) =>
-        sum +
-        (row.priority === "required" ? 1 : 0.25) *
-          { strong: 1, partial: 0.5, missing: 0, uncertain: 0 }[row.status],
+      (sum, row) => sum + (row.priority === "required" ? 1 : 0.25) * MATCH_CREDIT[row.status],
       0,
     );
     return {
@@ -151,100 +252,213 @@ export function buildAnalysis(
   });
   const weight = breakdown.reduce((sum, row) => sum + (row.count ? row.weight : 0), 0);
   const matchScore =
-    warnings.length || !weight
-      ? null
-      : Math.round(breakdown.reduce((sum, row) => sum + (row.score ?? 0) * row.weight, 0) / weight);
+    sufficient && weight
+      ? Math.round(
+          (breakdown.reduce((sum, row) => sum + (row.score ?? 0) * row.weight, 0) / weight) * ratio,
+        )
+      : null;
   const writingWarnings: string[] = [];
+  const bulletRewrites: { before: string; after: string; why: string; sourceUnitId: string }[] = [];
   const seenBullets = new Set<string>();
-  const bulletRewrites = draft.bullets.flatMap((item, index) => {
+  for (const [index, item] of draft.bullets.entries()) {
     const source = resumeUnits.find((unit) => unit.id === item.sourceUnitId);
+    const qualified =
+      source &&
+      qualificationContext(resumeUnits, source.id) !== source.text &&
+      ambiguousEvidence(qualificationContext(resumeUnits, source.id), "");
     const safe =
       source &&
-      !(
-        ambiguousEvidence(contextFor(resumeUnits, source.id), "") &&
-        !ambiguousEvidence(source.text, "")
-      ) &&
+      !qualified &&
       !seenBullets.has(source.id) &&
       approvedWriting(review.bullets, index) &&
-      !writingRisk(item.suggested, source.text, job) &&
+      !writingRisk(item.suggested, source.text, job, { reviewed: true }) &&
       source.text !== item.suggested;
-    if (!safe) {
+    if (safe) {
+      seenBullets.add(source.id);
+      bulletRewrites.push({
+        before: source.text,
+        after: item.suggested,
+        why: `Improves ${item.reason} while retaining the original facts.`,
+        sourceUnitId: source.id,
+      });
+    } else
       writingWarnings.push(
-        `Suggestion ${index + 1} withheld: unsupported, ambiguous, duplicate or unchanged wording.`,
+        "An unsupported or ambiguous AI rewrite was omitted. Conservative alternatives, where shown, are generated independently from the original text.",
       );
-      return [];
+  }
+  for (const source of resumeUnits) {
+    if (bulletRewrites.length >= 5) break;
+    if (seenBullets.has(source.id) || qualificationContext(resumeUnits, source.id) !== source.text)
+      continue;
+    const alternative = conservativeRewrite(source.text);
+    if (alternative) {
+      seenBullets.add(source.id);
+      bulletRewrites.push({
+        before: source.text,
+        after: alternative,
+        why: "Conservative source-based alternative: clearer action wording; original facts and metrics retained.",
+        sourceUnitId: source.id,
+      });
     }
-    seenBullets.add(source.id);
-    return [
-      { before: source.text, after: item.suggested, why: item.reason, sourceUnitId: source.id },
-    ];
-  });
-  const coverLetterSources = draft.paragraphs.flatMap((item, index) => {
+  }
+  const coverLetterSources: { text: string; resumeQuotes: string[]; jobQuotes: string[] }[] = [];
+  for (const [paragraphIndex, item] of draft.paragraphs.entries()) {
     const selected = resolveSources(item.resumeUnitIds, resumeUnits);
     const validJobIds =
       new Set(item.jobUnitIds).size === item.jobUnitIds.length &&
       item.jobUnitIds.every((id) => jobUnits.some((unit) => unit.id === id));
-    const safe =
-      selected &&
-      !selected.some(
-        (unit) =>
-          ambiguousEvidence(contextFor(resumeUnits, unit.id), "") &&
-          !ambiguousEvidence(unit.text, ""),
-      ) &&
-      validJobIds &&
-      skills.some(
-        (row) =>
-          (row.status === "strong" || row.status === "partial") &&
-          item.jobUnitIds.includes(row.jobUnitId) &&
-          row.resumeUnitIds.some((id) => item.resumeUnitIds.includes(id)),
-      ) &&
-      approvedWriting(review.paragraphs, index) &&
-      !writingRisk(item.text, selected.map((unit) => unit.text).join("\n"), job);
-    if (!safe) {
-      writingWarnings.push(
-        `Cover-letter paragraph ${index + 1} withheld: factual support could not be verified.`,
-      );
-      return [];
+    const linked = skills.some(
+      (row) =>
+        MATCH_CREDIT[row.status] > 0 &&
+        item.jobUnitIds.includes(row.jobUnitId) &&
+        row.resumeUnitIds.some((id) => item.resumeUnitIds.includes(id)),
+    );
+    if (
+      !selected ||
+      !validJobIds ||
+      !linked ||
+      selected.some((unit) => qualificationContext(resumeUnits, unit.id) !== unit.text)
+    ) {
+      writingWarnings.push("An unsupported cover-letter claim was omitted.");
+      continue;
     }
-    return [
-      {
-        text: item.text,
+    const sentences = sourceUnits(item.text, "r");
+    const individual =
+      review.sentences?.filter((row) => row.paragraphIndex === paragraphIndex) ?? [];
+    const kept = sentences.filter((sentence, sentenceIndex) => {
+      const verdicts = individual.filter((row) => row.index === sentenceIndex);
+      const approved = individual.length
+        ? approvedWriting(verdicts, sentenceIndex)
+        : approvedWriting(review.paragraphs, paragraphIndex);
+      return (
+        approved &&
+        !writingRisk(sentence.text, selected.map((unit) => unit.text).join("\n"), job, {
+          reviewed: true,
+          allowOmissions: true,
+        })
+      );
+    });
+    if (kept.length < sentences.length)
+      writingWarnings.push(
+        "An unsupported cover-letter statement was omitted; supported statements were retained.",
+      );
+    if (kept.length)
+      coverLetterSources.push({
+        text: kept.map((sentence) => sentence.text).join(" "),
         resumeQuotes: selected.map((unit) => unit.text),
         jobQuotes: item.jobUnitIds.map((id) => jobUnits.find((unit) => unit.id === id)!.text),
-      },
-    ];
-  });
-  // Never present a partially rejected letter as a complete coherent draft.
-  const completeLetter =
-    coverLetterSources.length === draft.paragraphs.length && coverLetterSources.length > 0;
-  const coverLetter = completeLetter
+      });
+  }
+  // Prefer independently constructed source facts over an empty letter. If no
+  // positive job link exists, label them as background, never as met requirements.
+  if (!coverLetterSources.length) {
+    const linked = skills.filter((row) => MATCH_CREDIT[row.status] > 0);
+    const ids = linked.length
+      ? [...new Set(linked.flatMap((row) => row.resumeUnitIds))]
+      : usableCriteria >= MIN_USABLE_CRITERIA
+        ? resumeUnits.map((unit) => unit.id)
+        : [];
+    for (const id of ids) {
+      if (coverLetterSources.length >= 3) break;
+      const source = resumeUnits.find((unit) => unit.id === id)!;
+      if (
+        qualificationContext(resumeUnits, id) !== source.text ||
+        ambiguousEvidence(source.text, "")
+      )
+        continue;
+      const wording = conservativeRewrite(source.text) ?? source.text;
+      if (
+        !/^(?:Used|Utilized|Built|Developed|Created|Managed|Analy[sz]ed|Examined|Improved|Supported|Assisted|Coordinated|Helped|Designed)\b/i.test(
+          wording,
+        )
+      )
+        continue;
+      const text = `I ${wording[0].toLowerCase()}${wording.slice(1)}`;
+      if (!writingRisk(text, source.text, job, { reviewed: true, allowOmissions: true }))
+        coverLetterSources.push({
+          text,
+          resumeQuotes: [source.text],
+          jobQuotes: linked
+            .filter((row) => row.resumeUnitIds.includes(id))
+            .map((row) => row.jobQuote),
+        });
+    }
+    if (!linked.length && coverLetterSources.length)
+      writingWarnings.push(
+        "This limited draft describes verified background without claiming the missing qualifications.",
+      );
+  }
+  const coverLetter = coverLetterSources.length
     ? [
         "Dear hiring team,",
-        "I am applying for this opportunity.",
+        prepared.targetRole
+          ? `I am applying for the ${prepared.targetRole} position.`
+          : "I am applying for this role.",
         ...coverLetterSources.map((item) => item.text),
-        "Thank you for considering my application.",
+        "Thank you for considering my application. I would welcome the opportunity to discuss how my experience relates to your team's needs.",
         "Best regards,\n[Your name]",
       ].join("\n\n")
     : "";
+  const recommendations = skills.flatMap<{
+    keyword: string;
+    kind: "missing" | "evidence" | "wording";
+    explanation: string;
+  }>((skill) => {
+    if (skill.status === "missing")
+      return [
+        {
+          keyword: skill.keyword,
+          kind: "missing" as const,
+          explanation:
+            "This job requirement has no supported resume evidence. Treat it as a development gap; add it only after gaining and documenting that experience.",
+        },
+      ];
+    if (
+      skill.status === "partial" ||
+      skill.status === "transferable" ||
+      skill.status === "uncertain"
+    )
+      return [
+        {
+          keyword: skill.keyword,
+          kind: "evidence" as const,
+          explanation:
+            skill.status === "transferable"
+              ? "Transferable experience is relevant, but the resume should explain its limits and connection to this requirement."
+              : "Add specific, truthful examples of your existing work to substantiate this requirement; do not invent experience.",
+        },
+      ];
+    if (!containsTerm(resume, skill.keyword))
+      return [
+        {
+          keyword: skill.keyword,
+          kind: "wording" as const,
+          explanation:
+            "Relevant experience is already supported using different terminology. This job term may clarify that experience if it accurately describes your work.",
+        },
+      ];
+    return [];
+  });
   return AnalysisSchema.parse({
     rubricVersion: RUBRIC_VERSION,
     matchScore,
-    verdict:
-      matchScore === null
-        ? "Requirement coverage needs review"
-        : "Review requirements before viewing your alignment score",
+    coverageSummary,
+    verdict: sufficient
+      ? "Provisional AI-assisted alignment estimate"
+      : "More information is needed for a meaningful estimate",
     summary:
-      "AI-assisted judgments need your review. Source citations verify text, not semantic accuracy. Uncertain matches receive no positive credit.",
+      "An explained estimate of the evidence in your documents, not an ATS result or hiring probability. Uncertainty and missing requirements receive no positive credit; review AI judgments before use.",
     warnings,
-    coverage: prepared.coverage,
+    coverage,
     breakdown,
     skills,
+    recommendations,
     missingKeywords: skills
       .filter((row) => row.status === "missing" && !containsTerm(resume, row.keyword))
       .map((row) => row.keyword),
     bulletRewrites,
     coverLetter,
-    coverLetterSources: completeLetter ? coverLetterSources : [],
-    writingWarnings,
+    coverLetterSources,
+    writingWarnings: [...new Set(writingWarnings)],
   });
 }

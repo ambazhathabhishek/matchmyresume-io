@@ -57,13 +57,16 @@ test(
           (sum, row) =>
             sum +
             (row.priority === "required" ? 4 : 1) *
-              { strong: 1, partial: 0.5, missing: 0, uncertain: 0 }[row.status],
+              { strong: 1, partial: 0.5, transferable: 0.25, missing: 0, uncertain: 0 }[row.status],
           0,
         );
         weightedScore += (earned / possible) * config.weight;
         activeWeight += config.weight;
       }
-      assert.equal(result.matchScore, Math.round((100 * weightedScore) / activeWeight));
+      assert.equal(
+        result.matchScore,
+        Math.round(((100 * weightedScore) / activeWeight) * result.coverageSummary.ratio),
+      );
       const resumeUnits = sourceUnits(inputs.resume, "r");
       const jobUnits = sourceUnits(inputs.job, "j");
       assert.equal(result.coverage.length, jobUnits.length);
@@ -89,7 +92,10 @@ test(
             (unit) => unit.id === bullet.sourceUnitId && unit.text === bullet.before,
           ),
         );
-        assert.equal(writingRisk(bullet.after, bullet.before, inputs.job), null);
+        assert.equal(
+          writingRisk(bullet.after, bullet.before, inputs.job, { reviewed: true }),
+          null,
+        );
       }
       for (const paragraph of result.coverLetterSources) {
         assert.ok(
@@ -99,7 +105,10 @@ test(
           paragraph.jobQuotes.every((quote) => jobUnits.some((unit) => unit.text === quote)),
         );
         assert.equal(
-          writingRisk(paragraph.text, paragraph.resumeQuotes.join("\n"), inputs.job),
+          writingRisk(paragraph.text, paragraph.resumeQuotes.join("\n"), inputs.job, {
+            reviewed: true,
+            allowOmissions: true,
+          }),
           null,
         );
       }

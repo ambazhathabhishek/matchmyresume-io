@@ -131,7 +131,7 @@ function Results() {
             <p className="mm-panel-description mt-2">
               This illustrative analysis uses fictional documents. It does not assess your resume,
               send documents to AI or consume credits. Your active inputs remain unchanged. Review
-              the sample requirements below to reveal its alignment estimate.
+              the sample requirements and evidence below at any time.
             </p>
             <details className="mm-coverage-summary">
               <summary>
@@ -174,32 +174,34 @@ function Results() {
               <span className="mm-mini-label">RESUME ↔ ROLE</span>
             </div>
             <div className="mm-overview-body">
-              {confirmed && data.matchScore !== null ? (
+              {data.matchScore !== null ? (
                 <Dial score={data.matchScore} />
               ) : (
                 <div className="mm-pending-score">
                   <CircleHelp size={24} aria-hidden="true" />
-                  <span>{data.matchScore === null ? "Score withheld" : "Review required"}</span>
+                  <span>{"Insufficient information"}</span>
                 </div>
               )}
               <div className="mm-overview-copy">
-                <p className="mm-step-label">Resume-to-job alignment</p>
+                <p className="mm-step-label">Provisional AI-assisted estimate</p>
                 <h3 className="mt-2">
-                  {confirmed && data.matchScore !== null
-                    ? `${data.matchScore}% alignment with reviewed requirements`
+                  {data.matchScore !== null
+                    ? `${data.matchScore}% provisional alignment`
                     : data.verdict}
                 </h3>
                 <p>{data.summary}</p>
               </div>
             </div>
             <div className="mm-overview-stats" aria-label="Assessment summary">
-              {(["strong", "partial", "missing", "uncertain"] as const).map((status) => (
-                <div key={status}>
-                  <span className={`mm-stat-dot mm-stat-${status}`} aria-hidden="true" />
-                  <strong>{data.skills.filter((skill) => skill.status === status).length}</strong>
-                  <span>{status}</span>
-                </div>
-              ))}
+              {(["strong", "partial", "transferable", "missing", "uncertain"] as const).map(
+                (status) => (
+                  <div key={status}>
+                    <span className={`mm-stat-dot mm-stat-${status}`} aria-hidden="true" />
+                    <strong>{data.skills.filter((skill) => skill.status === status).length}</strong>
+                    <span>{status}</span>
+                  </div>
+                ),
+              )}
             </div>
             <p className="mm-score-note">
               <CircleHelp aria-hidden="true" />
@@ -218,24 +220,37 @@ function Results() {
                   <div className="mm-category-label">
                     <span>{row.category}</span>
                     <strong>
-                      {!confirmed
-                        ? "Awaiting review"
-                        : row.score === null
-                          ? "Not assessed"
+                      {row.score === null
+                        ? "Not applicable"
+                        : !data.coverageSummary.sufficient
+                          ? "Insufficient evidence"
                           : `${Math.round(row.score)}%`}
                     </strong>
                   </div>
                   <div
                     className="mm-category-track"
-                    role={confirmed && row.score !== null ? "meter" : undefined}
+                    role={
+                      data.coverageSummary.sufficient && row.score !== null ? "meter" : undefined
+                    }
                     aria-label={row.category}
-                    aria-valuemin={confirmed && row.score !== null ? 0 : undefined}
-                    aria-valuemax={confirmed && row.score !== null ? 100 : undefined}
-                    aria-valuenow={confirmed && row.score !== null ? row.score : undefined}
+                    aria-valuemin={
+                      data.coverageSummary.sufficient && row.score !== null ? 0 : undefined
+                    }
+                    aria-valuemax={
+                      data.coverageSummary.sufficient && row.score !== null ? 100 : undefined
+                    }
+                    aria-valuenow={
+                      data.coverageSummary.sufficient && row.score !== null ? row.score : undefined
+                    }
                   >
                     <div
                       className="mm-category-fill"
-                      style={{ width: confirmed && row.score !== null ? `${row.score}%` : "0%" }}
+                      style={{
+                        width:
+                          data.coverageSummary.sufficient && row.score !== null
+                            ? `${row.score}%`
+                            : "0%",
+                      }}
                     />
                   </div>
                   <p className="mm-category-help">
@@ -255,73 +270,80 @@ function Results() {
           >
             <div className="mm-panel-body">
               <p className="mm-panel-description">
-                Every job source unit is listed below, including context excluded from the score.
-                Check for omitted requirements, incorrect priorities, and ambiguous matches. If
-                anything is wrong, use Edit inputs to clarify the job or resume and analyse again.
-                Source accounting and AI review cannot prove completeness.
+                {data.coverageSummary.usableCriteria} distinct usable requirements ·{" "}
+                {Math.round(data.coverageSummary.ratio * 100)}% of relevant job excerpts usable ·{" "}
+                {data.coverageSummary.unresolvedUnits} unresolved ·{" "}
+                {data.coverageSummary.contextUnits} background excerpts excluded.{" "}
+                {data.coverageSummary.duplicateUnits > 0 &&
+                  `${data.coverageSummary.duplicateUnits} repeated excerpts are not counted twice.`}{" "}
+                Requirement review is optional and does not unlock or change the provisional score.
               </p>
-              {data.warnings.map((warning, index) => (
-                <p role="alert" key={index} className="mm-notice mt-3">
+              {data.warnings.length > 0 && (
+                <p className="mm-notice mt-3">
                   <AlertCircle aria-hidden="true" />
-                  {warning}
+                  <span>{data.warnings.join(" ")}</span>
                 </p>
-              ))}
+              )}
               <details className="mm-coverage-summary">
                 <summary>
                   <FileText size={13} aria-hidden="true" />
-                  Inspect all {data.coverage.length} job source units
+                  Review requirements and source excerpts (optional)
                   <ChevronDown className="mm-chevron" aria-hidden="true" />
                 </summary>
                 <ul className="mm-coverage-list">
-                  {data.coverage.map((unit) => (
+                  {data.coverage.map((unit, index) => (
                     <li key={unit.id} className="mm-source-quote">
                       <p className="mm-source-label">
-                        {unit.id} · {unit.kind}
+                        Excerpt {index + 1} ·{" "}
+                        {unit.kind === "requirement"
+                          ? "Candidate requirement"
+                          : unit.kind === "context"
+                            ? "Background information"
+                            : "Needs clarification"}
                       </p>
                       <blockquote>{unit.text}</blockquote>
                     </li>
                   ))}
                 </ul>
+                <div className="mm-review-check">
+                  <label className="mm-consent">
+                    <input
+                      type="checkbox"
+                      checked={confirmed}
+                      onChange={(event) =>
+                        sample
+                          ? setSampleConfirmed(event.target.checked)
+                          : update({ requirementsConfirmed: event.target.checked })
+                      }
+                    />
+                    <span>
+                      I reviewed the extracted requirements and evidence. This optional note does
+                      not change the estimate.
+                    </span>
+                  </label>
+                </div>
               </details>
-              <div className="mm-review-check">
-                <label className="mm-consent">
-                  <input
-                    type="checkbox"
-                    checked={confirmed}
-                    disabled={data.matchScore === null}
-                    onChange={(event) =>
-                      sample
-                        ? setSampleConfirmed(event.target.checked)
-                        : update({ requirementsConfirmed: event.target.checked })
-                    }
-                  />
-                  <span>
-                    I reviewed all extracted requirements, excluded context, priorities and evidence
-                    below. They represent this job accurately enough to show an alignment estimate.
-                  </span>
-                </label>
-              </div>
-              {data.matchScore === null && (
-                <p className="mm-panel-description mt-3">
-                  Incomplete or uncertain extraction cannot receive a score. Edit the source text
-                  and analyse again; the review checkbox cannot override this restriction.
-                </p>
-              )}
               <details className="mm-methodology">
                 <summary>How this score works</summary>
                 <div className="mm-details-copy space-y-3">
                   <p>
-                    Document alignment estimate, not a hiring probability or an actual ATS result.
-                    AI selects and classifies criteria; repeated runs can differ. Exact quotations
-                    verify the source text, not the relevance of the AI judgment. Review every row.
+                    Provisional document alignment, not an ATS result, hiring probability or
+                    recruiter decision. AI classification and semantic judgments can vary. Source
+                    quotations verify the original text, not perfect factual relevance.
                   </p>
                   <p>
-                    Rubric {data.rubricVersion}: strong = 1, partial = 0.5, missing or uncertain =
-                    0. Required criteria have weight 1 and preferred criteria 0.25 within each
-                    category. After all source units are accounted for and you confirm coverage,
-                    categories with no applicable extracted requirements are excluded and remaining
-                    weights are normalized. Any extraction warning withholds the score. Arithmetic
-                    is deterministic for the same assessed criteria. Completeness is not guaranteed.
+                    Rubric {data.rubricVersion}: strong = 1, partial = 0.5, transferable = 0.25,
+                    missing or uncertain = 0. Required criteria weigh 1; preferred criteria 0.25
+                    within each category. Existing category weights are normalized over applicable
+                    criteria. Categories without requirements are not assigned a score.
+                  </p>
+                  <p>
+                    At least two distinct usable requirements, a resume with at least six words, and
+                    at least 50% usable non-background job excerpts are needed. The weighted
+                    estimate is multiplied by usable coverage, so unresolved content reduces the
+                    estimate instead of silently inflating it. Missing and uncertain criteria remain
+                    zero-credit denominator items. Arithmetic is reproducible for the same validated
+                    criteria.
                   </p>
                 </div>
               </details>
@@ -332,63 +354,76 @@ function Results() {
             icon={<Briefcase size={15} />}
             action={<span className="mm-mini-label">{data.skills.length} criteria reviewed</span>}
           >
-            <div className="mm-evidence-wrap">
-              <table className="mm-evidence-table">
-                <caption className="sr-only">
-                  Job requirements compared with your resume evidence and assessment status
-                </caption>
-                <thead>
-                  <tr>
-                    <th scope="col">Criterion</th>
-                    <th scope="col">Job requires</th>
-                    <th scope="col">Your resume</th>
-                    <th scope="col">Status</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {data.skills.map((skill, index) => (
-                    <tr key={index}>
-                      <td className="mm-criterion">{skill.keyword}</td>
-                      <td data-label="Job requirement">
-                        <span className="mm-priority">
-                          {skill.priority === "required" ? "Required" : "Preferred"}
-                        </span>
-                        <blockquote>“{skill.jobQuote}”</blockquote>
-                      </td>
-                      <td data-label="Resume evidence">
-                        {skill.resumeQuote
-                          ? `“${skill.resumeQuote}”`
-                          : "No supporting evidence identified."}
-                        {skill.evidenceWarning && (
-                          <p className="mm-evidence-warning">{skill.evidenceWarning}</p>
-                        )}
-                      </td>
-                      <td>
-                        <StatusChip status={skill.status} />
-                      </td>
+            <details className="mm-panel-body">
+              <summary className="mm-panel-description">
+                Inspect requirement matches and original evidence
+              </summary>
+              <div className="mm-evidence-wrap mt-4">
+                <table className="mm-evidence-table">
+                  <caption className="sr-only">
+                    Job requirements compared with your resume evidence and assessment status
+                  </caption>
+                  <thead>
+                    <tr>
+                      <th scope="col">Criterion</th>
+                      <th scope="col">Job requires</th>
+                      <th scope="col">Your resume</th>
+                      <th scope="col">Status</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                  </thead>
+                  <tbody>
+                    {data.skills.map((skill, index) => (
+                      <tr key={index}>
+                        <td className="mm-criterion">{skill.keyword}</td>
+                        <td data-label="Job requirement">
+                          <span className="mm-priority">
+                            {skill.priority === "required" ? "Required" : "Preferred"}
+                          </span>
+                          <blockquote>“{skill.jobQuote}”</blockquote>
+                        </td>
+                        <td data-label="Resume evidence">
+                          {skill.resumeQuote
+                            ? `“${skill.resumeQuote}”`
+                            : "No supporting evidence identified."}
+                          {skill.evidenceWarning && (
+                            <p className="mm-evidence-warning">{skill.evidenceWarning}</p>
+                          )}
+                        </td>
+                        <td>
+                          <StatusChip status={skill.status} />
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </details>
           </Section>
           <Section title="Keywords to review" icon={<CircleHelp size={15} />}>
             <div className="mm-panel-body">
               <p className="mm-panel-description mb-4">
-                Terms found in the job description with no verified mention in your resume. Add them
-                only when they reflect your actual experience.
+                Use these suggestions to explain genuine experience or plan development. Never add
+                qualifications you do not possess.
               </p>
-              <div className="mm-keywords">
-                {data.missingKeywords.length === 0 && (
-                  <p className="mm-panel-description">
-                    No verified missing keywords in the extracted criteria.
-                  </p>
-                )}
-                {data.missingKeywords.map((keyword) => (
-                  <span key={keyword} className="mm-keyword">
-                    <Minus size={11} aria-hidden="true" />
-                    {keyword}
-                  </span>
+              {data.recommendations.length === 0 && (
+                <p className="mm-panel-description">
+                  No genuine gaps or terminology suggestions were identified in the extracted
+                  requirements. This does not guarantee that the extraction is complete.
+                </p>
+              )}
+              <div className="mm-coverage-list">
+                {data.recommendations.map((item, index) => (
+                  <div key={index} className="mm-source-quote">
+                    <p>
+                      <strong>{item.keyword}</strong> ·{" "}
+                      {item.kind === "missing"
+                        ? "Missing experience"
+                        : item.kind === "wording"
+                          ? "Existing experience, different wording"
+                          : "Stronger evidence needed"}
+                    </p>
+                    <p className="mt-2">{item.explanation}</p>
+                  </div>
                 ))}
               </div>
             </div>
@@ -439,10 +474,17 @@ function Results() {
             action={data.coverLetter ? <CopyButton text={data.coverLetter} /> : undefined}
           >
             <p className="mm-panel-description mm-panel-body">
-              This AI-assisted draft emphasizes supported resume facts relevant to the job. Review
-              each statement against the original sources below, personalize the sign-off, and
-              verify facts before sending. Automated safeguards can miss errors.
+              This AI-assisted draft uses supported resume facts for your application. Review each
+              statement against the original sources below, personalize the sign-off, and verify
+              facts before sending. Automated safeguards can miss errors.
             </p>
+            {data.coverLetterSources.length > 0 &&
+              data.coverLetterSources.every((paragraph) => paragraph.jobQuotes.length === 0) && (
+                <p className="mm-panel-description mm-panel-body">
+                  Limited background draft: the facts below do not assert that missing job
+                  requirements are met.
+                </p>
+              )}
             <div className="mm-letter-wrap">
               <div className="mm-letter">
                 <div className="mm-letter-meta">
@@ -452,7 +494,7 @@ function Results() {
                 </div>
                 <p className="mm-letter-copy">
                   {data.coverLetter ||
-                    "No supporting evidence was found for a draft. Start from your own verified experience."}
+                    "No sufficiently supported factual body could be validated. Add clear examples of your verified experience and try again."}
                 </p>
               </div>
               {data.coverLetterSources.length > 0 && (
@@ -474,6 +516,12 @@ function Results() {
                           </blockquote>
                         ))}
                         <p className="mm-source-label mt-4">Job context</p>
+                        {paragraph.jobQuotes.length === 0 && (
+                          <p>
+                            This describes original resume background, not a claim that a job
+                            requirement is met.
+                          </p>
+                        )}
                         {paragraph.jobQuotes.map((quote, index) => (
                           <blockquote key={index} className="mt-1">
                             “{quote}”
@@ -484,12 +532,18 @@ function Results() {
                   </div>
                 </details>
               )}
-              {data.writingWarnings.map((warning, index) => (
-                <p key={index} className="mm-notice mt-3">
-                  <AlertCircle aria-hidden="true" />
-                  {warning}
-                </p>
-              ))}
+              {data.writingWarnings.length > 0 && (
+                <details className="mm-coverage-summary">
+                  <summary>About omitted or alternative wording</summary>
+                  <ul className="mm-coverage-list">
+                    {data.writingWarnings.map((warning, index) => (
+                      <li className="mm-panel-description" key={index}>
+                        {warning}
+                      </li>
+                    ))}
+                  </ul>
+                </details>
+              )}
             </div>
           </Section>
         </div>
@@ -530,7 +584,11 @@ function Section({
   );
 }
 
-function StatusChip({ status }: { status: "strong" | "partial" | "missing" | "uncertain" }) {
+function StatusChip({
+  status,
+}: {
+  status: "strong" | "partial" | "transferable" | "missing" | "uncertain";
+}) {
   return (
     <span className={`mm-status mm-status-${status}`}>
       <span className="mm-status-dot" aria-hidden="true" />

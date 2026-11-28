@@ -27,7 +27,11 @@ test("new metrics, employers, titles, certifications, achievements and skills ar
       inputs.resume,
       inputs.job,
     );
-    assert.equal(result.bulletRewrites.length, 0, suggested);
+    assert.ok(!result.bulletRewrites.some((bullet) => bullet.after === suggested), suggested);
+    for (const bullet of result.bulletRewrites) {
+      assert.match(bullet.why, /Conservative source-based alternative/);
+      assert.equal(writingRisk(bullet.after, bullet.before, inputs.job), null);
+    }
     assert.ok(result.writingWarnings.length);
   }
 });
@@ -40,7 +44,7 @@ test("negations, uncertainty, ownership and numeric qualifications must survive 
   ])
     assert.ok(writingRisk(suggested, source, "Java required."));
 });
-test("a reviewer rejection or missing review cannot silently repair or accept writing", () => {
+test("a reviewer rejection cannot accept the AI proposal; independent alternatives are labelled", () => {
   for (const bullets of [
     [],
     [{ ...review.bullets[0], preservesOwnership: false }],
@@ -53,7 +57,12 @@ test("a reviewer rejection or missing review cannot silently repair or accept wr
       inputs.resume,
       inputs.job,
     );
-    assert.equal(result.bulletRewrites.length, 0);
+    assert.ok(!result.bulletRewrites.some((bullet) => bullet.after === draft.bullets[0].suggested));
+    assert.ok(
+      result.bulletRewrites.every((bullet) =>
+        bullet.why.includes("Conservative source-based alternative"),
+      ),
+    );
   }
 });
 test("missing sources and cross-role merged source claims are rejected", () => {
@@ -64,7 +73,13 @@ test("missing sources and cross-role merged source claims are rejected", () => {
     inputs.resume,
     inputs.job,
   );
-  assert.equal(result.bulletRewrites.length, 0);
+  assert.ok(
+    result.bulletRewrites.every(
+      (bullet) =>
+        bullet.sourceUnitId !== "r99" &&
+        bullet.why.includes("Conservative source-based alternative"),
+    ),
+  );
   assert.throws(() =>
     buildAnalysis(
       requirements,
@@ -75,7 +90,7 @@ test("missing sources and cross-role merged source claims are rejected", () => {
     ),
   );
 });
-test("one unsupported cover-letter paragraph withholds the entire draft", () => {
+test("unsupported cover-letter facts are omitted while safe source-grounded alternatives remain", () => {
   const result = buildAnalysis(
     requirements,
     {
@@ -86,8 +101,13 @@ test("one unsupported cover-letter paragraph withholds the entire draft", () => 
     inputs.resume,
     inputs.job,
   );
-  assert.equal(result.coverLetter, "");
-  assert.equal(result.coverLetterSources.length, 0);
+  assert.ok(!result.coverLetter.includes("PhD"));
+  assert.ok(result.coverLetterSources.length > 0);
+  assert.ok(
+    result.coverLetterSources.every((paragraph) =>
+      paragraph.resumeQuotes.every((quote) => inputs.resume.includes(quote)),
+    ),
+  );
 });
 test("job-only candidate claims are blocked even when lowercase", () => {
   assert.ok(
@@ -122,13 +142,19 @@ test("aspirational certifications cannot be converted to held qualifications", (
   assert.ok(writingRisk("My AWS certification.", "Pursuing AWS certification.", ""));
   assert.ok(writingRisk("Used Java.", "Willing to learn to use Java.", ""));
 });
-test("cover-letter prose needs a supported match linking its resume and job sources", () => {
+test("unlinked letter background does not pretend to satisfy job requirements", () => {
   const noMatches = {
     ...draft,
     matches: draft.matches.map((row) => ({ ...row, status: "missing", resumeUnitIds: [] })),
   };
   const result = buildAnalysis(requirements, noMatches, review, inputs.resume, inputs.job);
-  assert.equal(result.coverLetter, "");
+  assert.ok(result.coverLetter.length > 0);
+  assert.ok(result.coverLetterSources.every((paragraph) => paragraph.jobQuotes.length === 0));
+  assert.ok(
+    result.writingWarnings.some((warning) =>
+      warning.includes("without claiming the missing qualifications"),
+    ),
+  );
   assert.throws(() =>
     buildAnalysis(
       requirements,

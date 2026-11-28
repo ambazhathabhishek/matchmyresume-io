@@ -1540,7 +1540,7 @@
 }
 .mm-overview-stats {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   margin: 0 23px 20px;
   padding-top: 16px;
   border-top: 1px solid var(--border);
@@ -1616,4 +1616,18 @@
   background: #171b30;
   color: #d7dcff;
   font-size: 14px;
+}
+
+.mm-status-transferable {
+  background: #202b3c;
+  border-color: #3a5677;
+  color: #a6c9ee;
+}
+.mm-stat-transferable {
+  background: #a6c9ee;
+}
+@media (max-width: 639px) {
+  .mm-overview-stats {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
 }

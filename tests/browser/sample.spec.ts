@@ -16,9 +16,7 @@ test("explicit sample needs no consent or AI request and preserves active input 
   await expect(page.getByRole("checkbox")).not.toBeChecked();
   await page.getByRole("link", { name: "Explore sample analysis" }).click();
   await expect(page.getByLabel("Synthetic sample analysis")).toContainText("not a live AI result");
-  await expect(page.getByText("Review required", { exact: true })).toBeVisible();
-  await page.getByRole("checkbox").check();
-  await expect(page.getByRole("img", { name: "73 out of 100 alignment" })).toBeVisible();
+  await expect(page.getByRole("img", { name: "86 out of 100 alignment" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Suggested bullet improvements" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Tailored cover-letter draft" })).toBeVisible();
   await page.getByText("Inspect the synthetic source documents", { exact: true }).click();
@@ -36,6 +34,6 @@ test("explicit sample needs no consent or AI request and preserves active input 
   await page.goto("/results?sample=true");
   await page.reload();
   await expect(page.getByLabel("Synthetic sample analysis")).toBeVisible();
-  await expect(page.getByText("Review required", { exact: true })).toBeVisible();
+  await expect(page.getByRole("img", { name: "86 out of 100 alignment" })).toBeVisible();
   expect(serverRequests).toBe(0);
 });

@@ -137,7 +137,7 @@ try {
       upstreamMode = "success";
       outputIndex = 0;
       const success = await invoke();
-      assert.ok(success.includes("alignment-v2"));
+      assert.ok(success.includes("alignment-v3"));
       assert.ok(success.includes("Supported API testing."));
       assert.equal(upstreamAttempts, beforeSuccess + 3);
       for (const [mode, code] of [

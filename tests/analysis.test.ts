@@ -6,7 +6,7 @@ import { runAnalysis } from "../src/lib/ai-workflow.ts";
 import { inputs, requirements, draft, review } from "./fixtures.ts";
 const copy = <T>(value: T): T => structuredClone(value);
 
-test("deterministic rubric combines unrounded category scores with confirmed applicable weights", () => {
+test("deterministic rubric combines unrounded category scores with applicable weights and provisional coverage", () => {
   const result = buildAnalysis(requirements, draft, review, inputs.resume, inputs.job);
   assert.equal(result.matchScore, 86); // (100*40 + 50*15) / 55
   assert.equal(result.breakdown.find((row) => row.category === "Domain knowledge")?.score, null);
@@ -20,7 +20,7 @@ test("preferred requirements weigh one quarter within a category", () => {
   evidence.matches[1].resumeUnitIds = [];
   assert.equal(buildAnalysis(req, evidence, review, inputs.resume, inputs.job).matchScore, 80);
 });
-test("omitted, uncertain and duplicate requirement extraction withholds a score", () => {
+test("insufficient usable extraction withholds a score and exact duplicate criteria are counted once", () => {
   const variants = [
     { units: [requirements.units[0]] },
     { units: [requirements.units[0], { unitId: "j2", kind: "uncertain", criteria: [] }] },
@@ -39,7 +39,7 @@ test("omitted, uncertain and duplicate requirement extraction withholds a score"
   assert.equal(
     buildAnalysis(
       { units: [requirements.units[0], { ...requirements.units[0], unitId: "j2" }] },
-      draft,
+      { ...draft, matches: [draft.matches[0]] },
       review,
       inputs.resume,
       longJob,
@@ -87,7 +87,7 @@ test("negated, limited and aspirational experience never receives positive credi
       requirements.units[0] ? "Java software experience is required." : "",
     );
     assert.equal(result.skills[0].status, "uncertain");
-    assert.equal(result.matchScore, 0);
+    assert.equal(result.matchScore, null, "one criterion is insufficient for an overall estimate");
   }
 });
 test("whole units prevent arbitrary quotation fragments and missing evidence receives zero", () => {
@@ -125,7 +125,8 @@ test("C and R technical skills work without matching C++, C-level or R&D", () =>
       source,
       source,
     );
-    assert.equal(result.matchScore, 100);
+    assert.equal(result.skills[0].status, "strong");
+    assert.equal(result.matchScore, null, "a single criterion does not meet the minimum threshold");
   }
   for (const [source, keyword] of [
     ["C++", "C"],
@@ -147,6 +148,11 @@ test("all-context or empty extraction cannot produce a numeric score", () => {
     "Welcome to our company.",
   );
   assert.equal(result.matchScore, null);
+  assert.equal(
+    result.coverLetter,
+    "",
+    "a company introduction alone is not a job to tailor a letter to",
+  );
 });
 test("workflow extracts requirements without resume data, then matches and independently reviews", async () => {
   const stages: string[] = [];

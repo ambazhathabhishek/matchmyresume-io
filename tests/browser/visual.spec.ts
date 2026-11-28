@@ -24,8 +24,7 @@ async function showResults(page: Page) {
   await page.getByRole("textbox", { name: "Job description", exact: true }).fill(visualInputs.job);
   await page.getByRole("checkbox").check();
   await page.getByRole("button", { name: "Analyse alignment" }).click();
-  await expect(page.getByText("Review required", { exact: true })).toBeVisible();
-  await page.getByRole("checkbox").check();
+
   await expect(page.getByRole("img", { name: /out of 100 alignment/ })).toBeVisible();
 }
 for (const width of [1440, 1024, 768, 390]) {
@@ -53,6 +52,9 @@ for (const width of [1440, 1024, 768, 390]) {
       await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
     ).toBe(true);
     await expect(page.getByRole("heading", { name: "Category breakdown" })).toBeVisible();
+    await page
+      .getByText("Inspect requirement matches and original evidence", { exact: true })
+      .click();
     for (const status of ["strong", "partial", "missing", "uncertain"])
       await expect(page.locator(`.mm-status-${status}`).first()).toBeVisible();
     await expect(
