@@ -37,7 +37,7 @@ test("production generation uses gateway chat transport with explicit shape and 
     assert.equal(body.model, AI_MODEL);
     assert.equal(body.response_format, undefined);
     assert.equal(body.max_tokens, 8192);
-    assert.equal(body.temperature, 0);
+    assert.equal(Object.hasOwn(body, "temperature"), false);
     assert.ok(
       body.messages.some(
         (m: { content: unknown }) => typeof m.content === "string" && m.content.includes('"units"'),
@@ -103,12 +103,35 @@ test("analysis uses the documented non-reasoning model without changing the file
   assert.equal(configuredAiModel({}, "extraction"), "google/gemini-3.8-flash");
   const configured = {
     LOVABLE_AI_MODEL: "google/synthetic-file-model",
-    LOVABLE_ANALYSIS_MODEL: "openai/chat-latest",
+    AI_ANALYSIS_MODEL: "openai/chat-latest",
   };
   assert.equal(configuredAiModel(configured), "openai/chat-latest");
   assert.equal(configuredAiModel(configured, "extraction"), "google/synthetic-file-model");
-  assert.throws(
-    () => configuredAiModel({ LOVABLE_ANALYSIS_MODEL: "bad model" }),
-    /SERVICE_UNAVAILABLE/,
-  );
+  assert.throws(() => configuredAiModel({ AI_ANALYSIS_MODEL: "bad model" }), /SERVICE_UNAVAILABLE/);
+});
+
+test("openai/chat-latest request omits temperature after SDK serialization", async () => {
+  let calls = 0;
+  const gateway = createLovableAiGatewayProvider("synthetic-test-key", async (_url, options) => {
+    calls++;
+    const body = JSON.parse(String(options?.body));
+    assert.equal(body.model, "openai/chat-latest");
+    assert.equal(body.max_tokens, 8192);
+    if (Object.hasOwn(body, "temperature")) {
+      return Response.json(
+        { error: { message: "Synthetic unsupported temperature" } },
+        { status: 400 },
+      );
+    }
+    return completion(JSON.stringify(fixture));
+  });
+  const result = await generateAnalysisStage({
+    model: gateway("openai/chat-latest"),
+    system: "Synthetic compatibility test",
+    input: { resume, job },
+    schema: RequirementsSchema,
+    signal: AbortSignal.timeout(1000),
+  });
+  assert.deepEqual(result, fixture);
+  assert.equal(calls, 1);
 });

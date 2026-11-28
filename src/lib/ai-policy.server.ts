@@ -9,7 +9,7 @@ export function configuredAiModel(
   purpose: "analysis" | "extraction" = "analysis",
 ) {
   const model =
-    (purpose === "analysis" ? environment.LOVABLE_ANALYSIS_MODEL : undefined) ??
+    (purpose === "analysis" ? environment.AI_ANALYSIS_MODEL : undefined) ??
     environment.LOVABLE_AI_MODEL ??
     (purpose === "extraction" ? EXTRACTION_MODEL : AI_MODEL);
   if (!/^[a-z0-9][a-z0-9._-]{0,79}\/[a-z0-9][a-z0-9._-]{0,119}$/.test(model))
