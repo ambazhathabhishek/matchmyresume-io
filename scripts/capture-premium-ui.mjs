@@ -56,12 +56,14 @@ try {
     page.getByRole("heading", { name: "Review job-requirement coverage" }),
   ).toBeVisible();
   await shot(page.locator(".mm-dashboard-top"), "03-coverage-review-state.png");
-  await page.getByRole("checkbox").check();
   await shot(page.locator(".mm-dashboard-top"), "04-match-overview-and-categories.png");
   const section = (name) =>
     page
       .locator("section.mm-panel")
       .filter({ has: page.getByRole("heading", { name, exact: true }) });
+  await page
+    .getByText("Inspect requirement matches and original evidence", { exact: true })
+    .click();
   await shot(section("Requirements & source evidence"), "05-skills-and-evidence.png");
   await shot(section("Suggested bullet improvements"), "06-original-and-suggested-bullets.png");
   await shot(section("Tailored cover-letter draft"), "07-cover-letter.png");
@@ -83,7 +85,6 @@ try {
   await expect(
     mobile.getByRole("heading", { name: "Review job-requirement coverage" }),
   ).toBeVisible();
-  await mobile.getByRole("checkbox").check();
   await expect(mobile.getByRole("img", { name: /out of 100 alignment/ })).toBeVisible();
   await shot(mobile, "10-mobile-results.png", { fullPage: true });
   await mobileContext.close();

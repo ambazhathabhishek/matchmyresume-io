@@ -7,7 +7,7 @@ test("explicit synthetic sample is reproducible, schema-valid and uses its own s
   const result = sampleAnalysis();
   assert.deepEqual(result, sampleAnalysis());
   assert.ok(AnalysisSchema.safeParse(result).success);
-  assert.equal(result.matchScore, 73);
+  assert.equal(result.matchScore, 86);
   assert.ok(result.bulletRewrites.length > 0);
   assert.ok(result.coverLetter.length > 0);
   assert.ok(result.skills.some((row) => row.status === "uncertain"));

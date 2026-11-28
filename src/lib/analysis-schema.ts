@@ -6,15 +6,16 @@ export const CATEGORIES = {
   domain: { label: "Domain knowledge", weight: 10 },
   education: { label: "Communication & education", weight: 10 },
 } as const;
-export const RUBRIC_VERSION = "alignment-v2";
+export const RUBRIC_VERSION = "alignment-v3";
 export const CategorySchema = z.enum(["skills", "experience", "tools", "domain", "education"]);
-export const StatusSchema = z.enum(["strong", "partial", "missing", "uncertain"]);
+export const StatusSchema = z.enum(["strong", "partial", "transferable", "missing", "uncertain"]);
 export const RequirementSchema = z.object({
   keyword: z.string().trim().min(1).max(100),
   category: CategorySchema,
   priority: z.enum(["required", "preferred"]),
 });
 export const RequirementsSchema = z.object({
+  targetRole: z.string().max(120).nullish(),
   units: z
     .array(
       z.object({
@@ -32,6 +33,7 @@ export const DraftSchema = z.object({
         criterionId: z.string().max(30),
         status: StatusSchema,
         resumeUnitIds: z.array(z.string().max(20)).max(3),
+        explanation: z.string().max(400).nullish(),
       }),
     )
     .max(60),
@@ -63,7 +65,26 @@ const VerdictSchema = z.object({
 });
 export const ReviewSchema = z.object({
   uncoveredJobUnitIds: z.array(z.string().max(20)).max(120),
-  matches: z.array(z.object({ criterionId: z.string().max(30), supported: z.boolean() })).max(60),
+  matches: z
+    .array(
+      z.object({
+        criterionId: z.string().max(30),
+        supported: z.boolean(),
+        relation: z
+          .enum(["direct", "equivalent", "transferable", "unsupported", "uncertain"])
+          .optional(),
+      }),
+    )
+    .max(60),
+  sentences: z
+    .array(
+      VerdictSchema.extend({
+        index: z.number().int().min(0).max(20),
+        paragraphIndex: z.number().int().min(0).max(3),
+      }),
+    )
+    .max(80)
+    .optional(),
   bullets: z.array(VerdictSchema).max(5),
   paragraphs: z.array(VerdictSchema).max(4),
 });
@@ -83,6 +104,15 @@ export type Criterion = z.infer<typeof CriterionSchema>;
 export const AnalysisSchema = z.object({
   rubricVersion: z.literal(RUBRIC_VERSION),
   matchScore: z.number().int().min(0).max(100).nullable(),
+  coverageSummary: z.object({
+    usableUnits: z.number().int(),
+    unresolvedUnits: z.number().int(),
+    contextUnits: z.number().int(),
+    duplicateUnits: z.number().int(),
+    usableCriteria: z.number().int(),
+    ratio: z.number(),
+    sufficient: z.boolean(),
+  }),
   verdict: z.string().max(300),
   summary: z.string().max(1000),
   warnings: z.array(z.string().max(500)).max(130),
@@ -110,6 +140,15 @@ export const AnalysisSchema = z.object({
     )
     .max(60),
   missingKeywords: z.array(z.string()).max(60),
+  recommendations: z
+    .array(
+      z.object({
+        keyword: z.string(),
+        kind: z.enum(["missing", "wording", "evidence"]),
+        explanation: z.string(),
+      }),
+    )
+    .max(60),
   bulletRewrites: z
     .array(
       z.object({

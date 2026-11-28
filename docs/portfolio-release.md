@@ -8,7 +8,7 @@ Publish the portfolio UI with its explicit synthetic sample at `/results?sample=
 No AI credential, provider calls, consent or spending control is needed for that sample.
 The sample uses fictional source documents and the existing deterministic scoring and
 writing validation pipeline. It is an illustration, not a live model response or an
-assessment of a visitor's inputs. Its score still requires the existing coverage review.
+assessment of a visitor's inputs. Its provisional score appears immediately when coverage is sufficient; detailed review is optional.
 The sample never replaces a failed live response and never overwrites the active session.
 
 Keep production live AI **disabled**: leave `AI_PRODUCTION_ENABLED`, `AI_PROTECTION_MODE`,

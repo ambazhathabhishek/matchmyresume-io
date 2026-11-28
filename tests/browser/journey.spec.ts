@@ -59,14 +59,14 @@ test("successful analysis is memory-only, editing survives routes and refresh cl
   await mockAnalysis(page);
   await fillInputs(page);
   await analyse(page);
-  await expect(page.getByText("Review required", { exact: true })).toBeVisible();
-  await expect(
-    page.getByRole("heading", { name: "86% alignment with reviewed requirements" }),
-  ).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "86% provisional alignment" })).toBeVisible();
+  await expect(page.getByRole("img", { name: "86 out of 100 alignment" })).toBeVisible();
+  await page
+    .getByText("Review requirements and source excerpts (optional)", { exact: true })
+    .click();
+  await expect(page.getByRole("checkbox")).not.toBeChecked();
   await page.getByRole("checkbox").check();
-  await expect(
-    page.getByRole("heading", { name: "86% alignment with reviewed requirements" }),
-  ).toBeVisible();
+  await expect(page.getByRole("heading", { name: "86% provisional alignment" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Suggested bullet improvements" })).toBeVisible();
   await expect(page.getByText("Supported API testing.", { exact: true })).toBeVisible();
   await page.getByRole("link", { name: "Edit inputs" }).click();
@@ -81,15 +81,20 @@ test("successful analysis is memory-only, editing survives routes and refresh cl
   await expect(page.getByRole("textbox", { name: "Resume", exact: true })).toHaveValue("");
 });
 
-test("incomplete extraction cannot be overridden by the coverage checkbox", async ({ page }) => {
+test("insufficient information stays unscored despite optional review", async ({ page }) => {
   const analysis = fixtureAnalysis();
   analysis.matchScore = null;
+  analysis.coverageSummary.sufficient = false;
   analysis.warnings = ["Incomplete extraction"];
   await mockAnalysis(page, analysis);
   await fillInputs(page);
   await analyse(page);
-  await expect(page.getByText("Score withheld", { exact: true })).toBeVisible();
-  await expect(page.getByRole("checkbox")).toBeDisabled();
+  await expect(page.getByText("Insufficient information", { exact: true })).toBeVisible();
+  await page
+    .getByText("Review requirements and source excerpts (optional)", { exact: true })
+    .click();
+  await page.getByRole("checkbox").check();
+  await expect(page.getByRole("img", { name: /out of 100 alignment/ })).toHaveCount(0);
 });
 
 test("clear session removes active inputs and results", async ({ page }) => {

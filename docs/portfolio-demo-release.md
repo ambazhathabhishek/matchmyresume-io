@@ -1,5 +1,7 @@
 # Final portfolio-demo release
 
+For the current provisional scoring, semantic evidence and item-level writing behavior, see [Functional results](functional-results.md). Review is optional and no longer gates numeric estimates.
+
 This mode is for roughly five or six occasional personal demonstrations using the
 existing Lovable gateway and hosting. It deliberately uses the existing in-memory
 request budget. No Redis, Upstash, database, account system, new provider or external
@@ -97,7 +99,7 @@ model and PDF/image compatibility must not be reported as tested until verified.
 4. Acknowledge the processing disclosure and click Analyse alignment once. This is at
    most three gateway calls, no retries, sharing a 45-second deadline and at most 6,000
    output tokens per stage. Do not repeatedly retry a failure. Review all source units,
-   confirm coverage, inspect the explained score, original/suggested bullets, supported
+   optionally review coverage, inspect the provisional score, original/suggested bullets, supported
    cover-letter paragraphs and their evidence. Safe suggestions can be withheld;
    this must not be silently bypassed to make the demo look successful.
 5. Confirm Edit inputs preserves text, Clear session removes it, and the labelled
