@@ -50,8 +50,9 @@ unsupported writing remain rejected or omitted. Safeguards cannot guarantee accu
 PDF/image transcription explicitly retains its existing Gemini default and request
 format, 8,000-token cap and 30-second deadline; DOCX stays local. Changing the analysis
 model must not route PDFs to a text/image-only model. `LOVABLE_AI_MODEL` remains the
-legacy shared override; the analysis-specific `LOVABLE_ANALYSIS_MODEL` takes precedence
-only for analysis, preserving any existing transcription configuration.
+legacy shared override; the analysis-specific `AI_ANALYSIS_MODEL` takes precedence
+only for analysis, preserving any existing transcription configuration. The custom
+setting uses the `AI_` prefix because Lovable reserves `LOVABLE_` for internal secrets.
 
 ## Exact review and release steps
 
@@ -59,7 +60,7 @@ only for analysis, preserving any existing transcription configuration.
    Check any auto-publication setting first. Git synchronization is not a publication
    instruction. Wait for Lovable to show the merged revision; do not rebuild the UI.
 2. In Lovable's **server** secrets/settings, set
-   `LOVABLE_ANALYSIS_MODEL=openai/chat-latest`. This is a model name, not a credential;
+   `AI_ANALYSIS_MODEL=openai/chat-latest`. This is a model name, not a credential;
    it ensures an older `LOVABLE_AI_MODEL` setting cannot silently keep analysis on Gemini.
    Reuse `LOVABLE_API_KEY`, `AI_PRODUCTION_ENABLED=true` and
    `AI_PROTECTION_MODE=portfolio-demo`. Keep the legacy `LOVABLE_AI_MODEL`, if present,

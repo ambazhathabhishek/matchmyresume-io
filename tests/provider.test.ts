@@ -103,12 +103,9 @@ test("analysis uses the documented non-reasoning model without changing the file
   assert.equal(configuredAiModel({}, "extraction"), "google/gemini-3.8-flash");
   const configured = {
     LOVABLE_AI_MODEL: "google/synthetic-file-model",
-    LOVABLE_ANALYSIS_MODEL: "openai/chat-latest",
+    AI_ANALYSIS_MODEL: "openai/chat-latest",
   };
   assert.equal(configuredAiModel(configured), "openai/chat-latest");
   assert.equal(configuredAiModel(configured, "extraction"), "google/synthetic-file-model");
-  assert.throws(
-    () => configuredAiModel({ LOVABLE_ANALYSIS_MODEL: "bad model" }),
-    /SERVICE_UNAVAILABLE/,
-  );
+  assert.throws(() => configuredAiModel({ AI_ANALYSIS_MODEL: "bad model" }), /SERVICE_UNAVAILABLE/);
 });

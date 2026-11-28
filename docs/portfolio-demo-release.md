@@ -1,7 +1,7 @@
 # Final portfolio-demo release
 
 Current model/output revision: see [Final model release](model-release.md). Set the
-server-only `LOVABLE_ANALYSIS_MODEL=openai/chat-latest`; uploads retain their existing
+server-only `AI_ANALYSIS_MODEL=openai/chat-latest`; uploads retain their existing
 Gemini configuration. This supersedes earlier analysis-model and token-cap details below.
 
 For the current provisional scoring, semantic evidence and item-level writing behavior, see [Functional results](functional-results.md). Review is optional and no longer gates numeric estimates.
