@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { AnalysisCompletionSchema, expandCompletion } from "../src/lib/analysis-completion.ts";
-import { runAnalysis } from "../src/lib/ai-workflow.ts";
+import { runAnalysis } from "./legacy-workflow.ts";
 import { compactCompletion } from "./fixtures.ts";
 import { sourceUnits } from "../src/lib/evidence.ts";
 import { marketingScenario } from "./functional-fixtures.ts";

@@ -1,5 +1,7 @@
 # Provisional alignment and useful grounded writing
 
+Historical implementation note: the live scoring architecture below is superseded by [Holistic restoration](holistic-restoration.md). The synthetic sample retains this historical rubric.
+
 This change starts from synchronized main `fbe43c8`, including the working plain-chat
 Lovable gateway compatibility fix. It does not change hosting, model IDs, secrets,
 portfolio-demo enablement, request/upload limits, deadlines or diagnostics.
@@ -97,13 +99,13 @@ and office details. The source documents and mock assessments are in
 `tests/functional-fixtures.ts`; expected outcomes are checked in
 `tests/functional-results.test.ts` and the actual browser flow.
 
-| Case | Score | Result |
-| --- | ---: | --- |
-| Strong, complete evidence | 100 | 8 strong matches; 3 reviewed rewrites; 3 grounded letter paragraphs |
-| Partial / transferable evidence | 62 | 3 strong, 1 transferable, 4 missing; actionable gaps; 3 rewrites and 3 letter paragraphs |
-| Weak / unrelated evidence | 0 | 8 missing; 2 conservative source-only rewrites; 2 limited background paragraphs; no claim to missing qualifications |
-| Strong plus one unresolved excerpt | 89 | Usable results retained with explicit 8/9 coverage reduction |
-| Truly insufficient extraction/resume | withheld | Explanation of the minimum additional information |
+| Case                                 |    Score | Result                                                                                                              |
+| ------------------------------------ | -------: | ------------------------------------------------------------------------------------------------------------------- |
+| Strong, complete evidence            |      100 | 8 strong matches; 3 reviewed rewrites; 3 grounded letter paragraphs                                                 |
+| Partial / transferable evidence      |       62 | 3 strong, 1 transferable, 4 missing; actionable gaps; 3 rewrites and 3 letter paragraphs                            |
+| Weak / unrelated evidence            |        0 | 8 missing; 2 conservative source-only rewrites; 2 limited background paragraphs; no claim to missing qualifications |
+| Strong plus one unresolved excerpt   |       89 | Usable results retained with explicit 8/9 coverage reduction                                                        |
+| Truly insufficient extraction/resume | withheld | Explanation of the minimum additional information                                                                   |
 
 Tests also cover valid paraphrases, fabricated facts, unrelated dashboard evidence,
 CRM optimization limits, a rejected letter sentence alongside retained sentences,

@@ -1,6 +1,6 @@
 // Never log Zod messages, input values, arbitrary object keys or source documents.
 const FIELDS = new Set(
-  "role requirements context matches bullets letter targetRole units unitId kind criteria keyword category priority criterionId status resumeUnitIds explanation sourceUnitId suggested reason paragraphs text jobUnitIds".split(
+  "matchScore verdict summary categories category score assessment skills skill bulletRewrites after why coverLetter role requirements context matches bullets letter targetRole units unitId kind criteria keyword category priority criterionId status resumeUnitIds explanation sourceUnitId suggested reason paragraphs text jobUnitIds".split(
     " ",
   ),
 );

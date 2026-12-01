@@ -3,7 +3,7 @@ import test from "node:test";
 import { generateAnalysisStage } from "../src/lib/analysis-generation.server.ts";
 import { createLovableAiGatewayProvider } from "../src/lib/ai-gateway.server.ts";
 import { configuredAiModel, aiFailureDetails } from "../src/lib/ai-policy.server.ts";
-import { runAnalysis } from "../src/lib/ai-workflow.ts";
+import { runAnalysis } from "./legacy-workflow.ts";
 import { RequirementsSchema, DraftSchema } from "../src/lib/analysis-schema.ts";
 import { requirements, draft, inputs, fixtureAnalysis, compactCompletion } from "./fixtures.ts";
 
