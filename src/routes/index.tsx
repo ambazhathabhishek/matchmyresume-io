@@ -246,9 +246,7 @@ function Index() {
               </Button>
               <div className="mt-3">
                 <Button asChild variant="outline" className="min-h-11">
-                  <Link to="/results" search={{ sample: true }}>
-                    Explore sample analysis
-                  </Link>
+                  <Link to="/samples">Explore sample analysis</Link>
                 </Button>
               </div>
               <p className="mm-hero-caption">

@@ -22,13 +22,19 @@ import { ProductHeader, ProductFooter } from "@/components/workspace-shell";
 import { useSession } from "@/lib/session-context";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { sampleAnalysis, sampleInputs } from "@/lib/sample-analysis";
-
-const syntheticAnalysis = sampleAnalysis();
+import { defaultSampleId, getSample, sampleCatalogue } from "@/lib/sample-library";
+import { SampleDownloads } from "@/components/sample-downloads";
 
 export const Route = createFileRoute("/results")({
-  validateSearch: (search: Record<string, unknown>): { sample?: boolean } =>
-    search.sample === true || search.sample === "true" ? { sample: true } : {},
+  validateSearch: (search: Record<string, unknown>): { sample?: boolean; scenario?: string } =>
+    search.sample === true || search.sample === "true"
+      ? {
+          sample: true,
+          ...(typeof search.scenario === "string"
+            ? { scenario: search.scenario.slice(0, 100) }
+            : {}),
+        }
+      : {},
   head: () => ({
     meta: [
       { title: "Your match results — MatchMyResume" },
@@ -49,10 +55,12 @@ export const Route = createFileRoute("/results")({
 
 function Results() {
   const { session, update, clear } = useSession();
-  const { sample } = Route.useSearch();
-  const [sampleConfirmed, setSampleConfirmed] = useState(false);
-  const data = sample ? syntheticAnalysis : session.analysis;
-  const confirmed = sample ? sampleConfirmed : session.requirementsConfirmed;
+  const { sample, scenario } = Route.useSearch();
+  const selectedSample = sample ? getSample(scenario ?? defaultSampleId) : undefined;
+  const sampleIndex = sampleCatalogue.findIndex((item) => item.id === selectedSample?.id);
+  const [reviewedSample, setReviewedSample] = useState<string | undefined>();
+  const data = sample ? selectedSample?.analysis : session.analysis;
+  const confirmed = sample ? reviewedSample === selectedSample?.id : session.requirementsConfirmed;
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
@@ -81,17 +89,23 @@ function Results() {
             <FileText size={25} aria-hidden="true" />
           </div>
           <p className="mm-eyebrow">A clearer next step</p>
-          <h1 className="mt-3">No analysis yet</h1>
+          <h1 className="mt-3">{sample ? "Sample not found" : "No analysis yet"}</h1>
           <p>
-            Start with your resume and a job description. Your alignment review and supported
-            writing suggestions will appear here.
+            {sample
+              ? "Choose one of the ten matching fictional pairs. No result is available for other combinations."
+              : "Start with your resume and a job description. Your alignment review and supported writing suggestions will appear here."}
           </p>
           <Button asChild className="min-h-11">
             <Link to="/">
-              Start an analysis
+              {sample ? "Use your resume" : "Start an analysis"}
               <ArrowRight size={15} aria-hidden="true" />
             </Link>
           </Button>
+          {sample && (
+            <Link to="/samples" className="mm-back-link mt-4">
+              Browse all ten samples
+            </Link>
+          )}
         </main>
         <div className="mm-container">
           <ProductFooter />
@@ -126,14 +140,48 @@ function Results() {
         }
       />
       <main className="mm-results mm-container">
-        {sample && (
+        {sample && selectedSample && (
           <aside className="mm-sample-banner mb-5" aria-label="Synthetic sample analysis">
-            <p className="font-medium">Synthetic sample — not a live AI result</p>
+            <p className="font-medium">Fictional, precomputed sample — not a live AI result</p>
+            <h2 className="mt-3 text-lg font-medium">
+              {selectedSample.company} · {selectedSample.role}
+            </h2>
+            <p className="mm-panel-description mt-2">
+              Fictional candidate: {selectedSample.candidate}. This illustrative score is authored
+              for this matching pair, not a hiring prediction.
+            </p>
             <p className="mm-panel-description mt-2">
               This illustrative analysis uses fictional documents. It does not assess your resume,
               send documents to AI or consume credits. Your active inputs remain unchanged. Review
               the sample requirements and evidence below at any time.
             </p>
+            <nav aria-label="Sample assessments" className="my-4 flex flex-wrap gap-5">
+              <Link to="/samples" className="mm-back-link min-h-11">
+                All ten samples
+              </Link>
+              {sampleIndex > 0 && (
+                <Link
+                  to="/results"
+                  search={{ sample: true, scenario: sampleCatalogue[sampleIndex - 1].id }}
+                  className="mm-back-link min-h-11"
+                >
+                  Previous sample
+                </Link>
+              )}
+              {sampleIndex < sampleCatalogue.length - 1 && (
+                <Link
+                  to="/results"
+                  search={{ sample: true, scenario: sampleCatalogue[sampleIndex + 1].id }}
+                  className="mm-back-link min-h-11"
+                >
+                  Next sample
+                </Link>
+              )}
+            </nav>
+            <SampleDownloads
+              resumeFile={selectedSample.resumeFile}
+              jobFile={selectedSample.jobFile}
+            />
             <details className="mm-coverage-summary">
               <summary>
                 Inspect the synthetic source documents
@@ -142,11 +190,11 @@ function Results() {
               <div className="mm-comparison-grid mt-3">
                 <div className="mm-source-quote">
                   <p className="mm-source-label">Synthetic resume</p>
-                  <p className="whitespace-pre-wrap">{sampleInputs.resume}</p>
+                  <p className="whitespace-pre-wrap">{selectedSample.inputs.resume}</p>
                 </div>
                 <div className="mm-source-quote">
                   <p className="mm-source-label">Synthetic job description</p>
-                  <p className="whitespace-pre-wrap">{sampleInputs.job}</p>
+                  <p className="whitespace-pre-wrap">{selectedSample.inputs.job}</p>
                 </div>
               </div>
             </details>
@@ -184,10 +232,14 @@ function Results() {
                 </div>
               )}
               <div className="mm-overview-copy">
-                <p className="mm-step-label">Provisional AI-assisted estimate</p>
+                <p className="mm-step-label">
+                  {sample
+                    ? "Precomputed illustrative estimate"
+                    : "Provisional AI-assisted estimate"}
+                </p>
                 <h3 className="mt-2">
                   {data.matchScore !== null
-                    ? `${data.matchScore}% provisional alignment`
+                    ? `${data.matchScore}% ${sample ? "illustrative" : "provisional"} alignment`
                     : data.verdict}
                 </h3>
                 <p>{data.summary}</p>
@@ -272,7 +324,7 @@ function Results() {
             <div className="mm-panel-body">
               <p className="mm-panel-description">
                 {holistic ? (
-                  `${data.skills.length} key conclusions with original source references. The AI evaluates the complete documents; highlighted excerpts are not a coverage formula or an exhaustive eligibility audit. `
+                  `${data.skills.length} key conclusions with original source references. ${sample ? "This precomputed example highlights selected evidence from the supplied fictional documents." : "The AI evaluates the complete documents; highlighted excerpts are not a coverage formula or an exhaustive eligibility audit."} `
                 ) : (
                   <>
                     {data.coverageSummary.usableCriteria} distinct usable requirements ·{" "}
@@ -321,7 +373,7 @@ function Results() {
                       checked={confirmed}
                       onChange={(event) =>
                         sample
-                          ? setSampleConfirmed(event.target.checked)
+                          ? setReviewedSample(event.target.checked ? selectedSample?.id : undefined)
                           : update({ requirementsConfirmed: event.target.checked })
                       }
                     />
@@ -343,11 +395,9 @@ function Results() {
                   {holistic ? (
                     <>
                       <p>
-                        The AI acts as a senior recruiter and assesses the complete resume against
-                        this specific job, including equivalent terminology, transferable
-                        experience, seniority and essential gaps. The overall score and category
-                        assessments come from the model; no fixed credit schedule, weighted sum or
-                        coverage multiplier replaces its judgement.
+                        {sample
+                          ? "This fictional assessment was authored in advance using the holistic result architecture and supplied matching documents. Overall and category scores are illustrative judgements, not model inference or a deterministic formula. No AI request occurs when viewing it."
+                          : "The AI acts as a senior recruiter and assesses the complete resume against this specific job, including equivalent terminology, transferable experience, seniority and essential gaps. The overall score and category assessments come from the model; no fixed credit schedule, weighted sum or coverage multiplier replaces its judgement."}
                       </p>
                       <p>
                         Local checks validate source references and protected facts. Unverifiable
@@ -505,9 +555,11 @@ function Results() {
             action={data.coverLetter ? <CopyButton text={data.coverLetter} /> : undefined}
           >
             <p className="mm-panel-description mm-panel-body">
-              This AI-assisted draft uses supported resume facts for your application. Review each
-              statement against the original sources below, personalize the sign-off, and verify
-              facts before sending. Automated safeguards can miss errors.
+              {sample
+                ? "This is a precomputed fictional cover-letter draft for this sample pair."
+                : "This AI-assisted draft uses supported resume facts for your application."}{" "}
+              Review each statement against the original sources below, personalize the sign-off,
+              and verify facts before sending. Automated safeguards can miss errors.
             </p>
             {data.coverLetterSources.length > 0 &&
               data.coverLetterSources.every((paragraph) => paragraph.jobQuotes.length === 0) && (

@@ -5,6 +5,7 @@ import { readdir, readFile } from "node:fs/promises";
 import { toJSONAsync } from "seroval";
 import worker from "../.output/server/index.mjs";
 import { holisticInputs as inputs, holisticCompletion } from "../tests/holistic-fixtures.ts";
+import { sampleCatalogue } from "../src/lib/sample-library.ts";
 const context = { waitUntil() {}, passThroughOnException() {} };
 const origin = "http://localhost";
 process.env.LOVABLE_API_KEY = "synthetic-test-key";
@@ -59,8 +60,26 @@ try {
   const html = await root.text();
   assert.ok(html.includes("Make your resume match your ambition."));
   assert.ok(html.includes("Explore sample analysis"));
-  assert.ok(html.includes("sample=true"));
+  assert.ok(html.includes("/samples"));
   console.log("PASS built worker: home page renders");
+  const beforeSamples = upstreamAttempts;
+  const catalogueResponse = await worker.fetch(new Request(`${origin}/samples`), {}, context);
+  assert.equal(catalogueResponse.status, 200);
+  const catalogueHtml = await catalogueResponse.text();
+  for (const sample of sampleCatalogue) {
+    assert.ok(catalogueHtml.includes(sample.company));
+    for (const file of [sample.resumeFile, sample.jobFile]) {
+      assert.deepEqual(
+        await readFile(`.output/public/samples/${file}`),
+        await readFile(`public/samples/${file}`),
+      );
+    }
+  }
+  assert.equal(upstreamAttempts, beforeSamples);
+  console.log(
+    "PASS built worker: ten-sample catalogue renders without AI; all supplied DOCX assets survive production build unchanged",
+  );
+
   for (const operation of ["analyse", "extract"]) {
     const files = await readdir(new URL("../.output/server/_ssr/", import.meta.url));
     const file = files.find((name) => name.startsWith(`${operation}.functions-`));
