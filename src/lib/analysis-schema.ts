@@ -98,6 +98,7 @@ export type SourceUnit = z.infer<typeof SourceUnitSchema>;
 export const CriterionSchema = RequirementSchema.extend({
   id: z.string(),
   jobUnitId: z.string(),
+  jobUnitIds: z.array(z.string().max(20)).max(120).optional(),
   jobQuote: z.string().max(2000),
 });
 export type Criterion = z.infer<typeof CriterionSchema>;

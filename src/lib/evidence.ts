@@ -1,3 +1,4 @@
+import { serviceRelation } from "./requirement-groups.ts";
 import type { SourceUnit } from "./analysis-schema.ts";
 
 // Stable offsets into the original input: evidence is never an arbitrary model substring.
@@ -70,6 +71,7 @@ export function clearlyContextual(text: string) {
   )
     return true;
   if (requirementLike(text)) return false;
+  if (/^(?:we (?:value|believe|celebrate)|our (?:values|culture))\b/i.test(text)) return true;
   return /\b(we (?:are|offer|provide)|our (?:company|mission|culture|office|hiring|interview)|salary|compensation|benefits|health insurance|paid (?:leave|time off)|hiring process|interview process|apply (?:by|at)|send (?:your )?(?:resume|application)|office (?:is|in|location)|equal opportunity|reasonable accommodations)\b/i.test(
     text,
   );
@@ -157,11 +159,14 @@ function years(text: string) {
     : null;
 }
 export function semanticRelation(keyword: string, jobQuote: string, source: string) {
+  const service = serviceRelation(keyword, jobQuote, source);
   const topic = TOPICS.find((item) => item.target.test(keyword));
   const competency = COMPETENCIES.find((item) => item.target.test(keyword));
-  if (!topic && !competency) return null;
-  if (topic && !topic.evidence.test(source)) return "unrelated";
-  if (competency && !competency.equivalent.test(source))
+  if (!topic && !competency && !service) return null;
+  if (service === "partial" || service === "transferable" || service === "unrelated")
+    return service;
+  if (!service && topic && !topic.evidence.test(source)) return "unrelated";
+  if (!service && competency && !competency.equivalent.test(source))
     return competency.adjacent?.test(source) ? "transferable" : null;
   if (
     competency?.financial &&
@@ -176,7 +181,15 @@ export function semanticRelation(keyword: string, jobQuote: string, source: stri
     (requiredYears !== null && (sourceYears === null || sourceYears < requiredYears)) ||
     (/\b(optimi[sz]\w*|expert\w*|advanced)\b/i.test(jobQuote) &&
       !/\b(optimi[sz]\w*|improv\w*|enhanc\w*|expert\w*|advanced)\b/i.test(source)) ||
-    (/\b(strategy|strategic)\b/i.test(jobQuote) && !/\b(strategy|strategic)\b/i.test(source))
+    (/\b(strategy|strategic)\b/i.test(jobQuote) && !/\b(strategy|strategic)\b/i.test(source)) ||
+    (!!service &&
+      /\b(financial|budgets?)\b/i.test(jobQuote) &&
+      !/\b(financial|budgets?|variances?|accounts?|ledger|revenue|profit|costs?)\b/i.test(
+        source,
+      )) ||
+    (!!service &&
+      /\b(complex|technical|escalated|senior|executive)\b/i.test(jobQuote) &&
+      !/\b(complex|technical|escalated|senior|executive)\b/i.test(source))
   )
     return "partial";
   if (
