@@ -96,15 +96,96 @@ const TOPICS = [
       /\b(collaborat\w*|partnered|team coordination|cross[- ]team|cross[- ]functional|worked with (?:other |product |sales |marketing )?teams?)\b/i,
   },
 ];
+// Positive competency aliases are deliberately directional. An unmatched alias
+// stays unknown: it is not proof that the candidate lacks the competency.
+const COMPETENCIES = [
+  {
+    target:
+      /\b(team management|team leadership|managed a team|led a (?:cross[- ]functional )?team)\b/i,
+    equivalent:
+      /\b(?:led|lead|leading|managed?|managing|supervised?|supervising|directed)\s+(?:(?:a|an|the|our|cross[- ]functional|cross[- ]team|multidisciplinary|sales|operations|engineering|project|marketing|small|large|\d+)\s+){0,4}teams?\b/i,
+    adjacent: /\b(?:support\w*|assist\w*)\b[^.!?]*\bteam (?:managers?|leaders?|leadership)\b/i,
+  },
+  {
+    target: /\b(customer acquisition|new client growth)\b/i,
+    equivalent:
+      /\b(new (?:client|customer) growth|(?:won|winning|acquired|acquiring|onboarded)\s+(?:new\s+)?(?:clients?|customers?|accounts?))\b/i,
+    adjacent: /\b(?:generated|qualified|researched)\s+(?:sales\s+)?(?:leads|prospects)\b/i,
+  },
+  {
+    target: /\b(financial reporting|management reporting)\b/i,
+    equivalent: /\b(?:financial|management) report(?:ing|s)?\b/i,
+    financial: true,
+  },
+  {
+    target: /\bstakeholder management\b/i,
+    equivalent:
+      /\b(?:work(?:ed|ing)? with|engag\w* with|liais\w* with|partner\w* with|manag\w*)\s+(?:(?:senior|business|executive|key|external|internal)\s+)*stakeholders?\b/i,
+    adjacent:
+      /\b(?:prepared|scheduled|distributed)\b[^.!?]*\bstakeholder (?:updates|meetings|reports)\b/i,
+  },
+  {
+    target: /\bproject delivery\b/i,
+    equivalent:
+      /\b(?:coordinat\w*|manag\w*|led)\s+(?:[\w-]+\s+){0,2}projects?\s+(?:through|to)\s+completion\b|\b(?:delivered|completed)\s+(?:[\w-]+\s+){0,2}projects?\b/i,
+    adjacent:
+      /\b(?:track\w*\s+(?:project\s+)?milestones|schedul\w*\s+(?:project\s+)?tasks|support\w*\s+project\s+coordinat\w*)\b/i,
+  },
+];
+function years(text: string) {
+  const names = [
+    "zero",
+    "one",
+    "two",
+    "three",
+    "four",
+    "five",
+    "six",
+    "seven",
+    "eight",
+    "nine",
+    "ten",
+  ];
+  const match =
+    /\b(\d+(?:\.\d+)?|zero|one|two|three|four|five|six|seven|eight|nine|ten)\+?\s+years?\b/i.exec(
+      text,
+    );
+  return match
+    ? /^\d/.test(match[1])
+      ? Number(match[1])
+      : names.indexOf(match[1].toLowerCase())
+    : null;
+}
 export function semanticRelation(keyword: string, jobQuote: string, source: string) {
   const topic = TOPICS.find((item) => item.target.test(keyword));
-  if (!topic) return null;
-  if (!topic.evidence.test(source)) return "unrelated";
+  const competency = COMPETENCIES.find((item) => item.target.test(keyword));
+  if (!topic && !competency) return null;
+  if (topic && !topic.evidence.test(source)) return "unrelated";
+  if (competency && !competency.equivalent.test(source))
+    return competency.adjacent?.test(source) ? "transferable" : null;
   if (
-    /\b(optimi[sz]\w*|expert\w*|advanced)\b/i.test(jobQuote) &&
-    !/\b(optimi[sz]\w*|improv\w*|enhanc\w*|expert\w*|advanced)\b/i.test(source)
+    competency?.financial &&
+    /\bfinancial reporting\b/i.test(keyword) &&
+    !/\b(financial|budgets?|variances?|accounts?|ledger|revenue|profit|costs?)\b/i.test(source)
   )
     return "partial";
+  // Shared subject matter is not proof of extra scope, seniority or duration.
+  const requiredYears = years(jobQuote),
+    sourceYears = years(source);
+  if (
+    (requiredYears !== null && (sourceYears === null || sourceYears < requiredYears)) ||
+    (/\b(optimi[sz]\w*|expert\w*|advanced)\b/i.test(jobQuote) &&
+      !/\b(optimi[sz]\w*|improv\w*|enhanc\w*|expert\w*|advanced)\b/i.test(source)) ||
+    (/\b(strategy|strategic)\b/i.test(jobQuote) && !/\b(strategy|strategic)\b/i.test(source))
+  )
+    return "partial";
+  if (
+    /\b(cross[- ]functional|across teams|cross[- ]team)\b/i.test(jobQuote) &&
+    !/\b(cross[- ]functional|cross[- ]team|across teams)\b|\b(sales|product|engineering|marketing|finance|operations)\b[^.!?]*\b(and|with)\b[^.!?]*\b(sales|product|engineering|marketing|finance|operations)\b/i.test(
+      source,
+    )
+  )
+    return topic ? "transferable" : "partial";
   return "equivalent";
 }
 // Only attach a preceding qualification header, not arbitrary neighbouring claims.

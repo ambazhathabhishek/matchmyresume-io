@@ -112,16 +112,16 @@ test("local size/count and source constraints remain mandatory without strict wi
   badRequirements.units[0].criteria[0].keyword = "Invented skill";
   let calls = 0;
   const result = await runAnalysis(inputs, (_stage, schema, system, input) =>
-      generateAnalysisStage({
-        model: modelFor(async () => {
-          calls++;
-          return completion(compactCompletion(badRequirements, draft));
-        }),
-        schema,
-        system,
-        input,
-        signal: AbortSignal.timeout(1000),
+    generateAnalysisStage({
+      model: modelFor(async () => {
+        calls++;
+        return completion(compactCompletion(badRequirements, draft));
       }),
+      schema,
+      system,
+      input,
+      signal: AbortSignal.timeout(1000),
+    }),
   );
   assert.ok(
     result.skills.every((row) => row.keyword !== "Invented skill"),
@@ -307,7 +307,11 @@ test("exact live four-reference transferable match survives strict gateway respo
   assert.equal(calls, 1);
   assert.notEqual(result.matchScore, null);
   const match = result.skills.find((row) => row.keyword === "CRM")!;
-  assert.equal(match.status, "transferable");
+  assert.equal(
+    match.status,
+    "strong",
+    "cited CRM management is direct/equivalent evidence, even when the provider labels it transferable",
+  );
   assert.deepEqual(match.resumeUnitIds, ["r31", "r26", "r27"]);
   assert.ok(!match.resumeQuote!.includes("payroll"));
   assert.ok(paths.flat().includes("matches.2.2"));
