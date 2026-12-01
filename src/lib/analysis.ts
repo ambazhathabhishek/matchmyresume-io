@@ -178,7 +178,12 @@ export function buildAnalysis(
     ) {
       status = "uncertain";
       evidenceWarning = "Requirement extraction or evidence is incomplete; no positive credit.";
-    } else if (status !== "missing" && status !== "uncertain") {
+    } else if (
+      (status !== "missing" && status !== "uncertain") ||
+      relation === "equivalent" ||
+      relation === "partial" ||
+      relation === "transferable"
+    ) {
       if (
         !quote ||
         !verdict?.supported ||
@@ -199,18 +204,25 @@ export function buildAnalysis(
         ) &&
         !containsTerm(quote, criterion.keyword)
       ) {
-        status = verdict.relation === "transferable" ? "transferable" : "missing";
+        status = "missing";
         evidenceWarning =
           "Related experience does not establish this specific technology or platform.";
       } else if (relation === "unrelated") {
         status = "missing";
         evidenceWarning = "The selected experience does not establish this requirement.";
-      } else if (verdict.relation === "transferable") {
-        status = "transferable";
       } else if (relation === "partial") {
         status = "partial";
         evidenceWarning =
           "Relevant experience is shown, but the more advanced requirement needs stronger evidence.";
+      } else if (relation === "equivalent") {
+        status = "strong";
+        if (match?.status !== "strong")
+          evidenceWarning =
+            "The cited resume demonstrates the same competency using equivalent wording.";
+      } else if (relation === "transferable" || verdict.relation === "transferable") {
+        status = "transferable";
+        evidenceWarning =
+          "The cited experience is relevant but adjacent; limited transferable credit only.";
       } else if (
         status === "strong" &&
         !containsTerm(quote, criterion.keyword) &&
@@ -254,10 +266,21 @@ export function buildAnalysis(
     };
   });
   const weight = breakdown.reduce((sum, row) => sum + (row.count ? row.weight : 0), 0);
+  // Criteria already represented in a category denominator receive zero there
+  // when unresolved. Only unrepresented job units need a further coverage factor.
+  const representedUnits = coverage.filter((unit) => contributes(unit.id)).length;
+  const unrepresentedUnresolved = coverage.filter(
+    (unit) => unit.kind === "uncertain" && !contributes(unit.id),
+  ).length;
+  const scoringCoverage =
+    representedUnits + unrepresentedUnresolved
+      ? representedUnits / (representedUnits + unrepresentedUnresolved)
+      : 0;
   const matchScore =
     sufficient && weight
       ? Math.round(
-          (breakdown.reduce((sum, row) => sum + (row.score ?? 0) * row.weight, 0) / weight) * ratio,
+          (breakdown.reduce((sum, row) => sum + (row.score ?? 0) * row.weight, 0) / weight) *
+            scoringCoverage,
         )
       : null;
   const writingWarnings: string[] = [];
