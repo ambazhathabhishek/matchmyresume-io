@@ -20,6 +20,7 @@ import {
   requirementCategory,
   credentialSupported,
 } from "./evidence.ts";
+import { groupRequirements, requirementScope, requirementPriority } from "./requirement-groups.ts";
 import { writingRisk, approvedWriting, resolveSources, conservativeRewrite } from "./writing.ts";
 export { containsTerm } from "./evidence.ts";
 export const MATCH_CREDIT = {
@@ -57,13 +58,11 @@ export function prepareRequirements(raw: unknown, job: string) {
         // A keyword absent from its job unit is not job evidence: drop it, never score it.
         if (!containsTerm(unit.text, item.keyword)) continue;
         const category = requirementCategory(item.keyword, item.category);
-        const scope =
-          /\boptimi[sz]\w*\b/i.test(unit.text) && /\bcrm\b/i.test(item.keyword)
-            ? ":optimization"
-            : "";
+        const scope = requirementScope(unit.text);
         const key = `${item.keyword.toLowerCase().replace(/\s+/g, " ")}${scope}`;
         const criterion = {
           ...item,
+          priority: requirementPriority(unit.text, item.keyword, item.priority),
           category,
           id: `${unit.id}:${index}`,
           jobUnitId: unit.id,
@@ -71,7 +70,7 @@ export function prepareRequirements(raw: unknown, job: string) {
         };
         const previous = seen.get(key);
         if (previous) {
-          if (previous.priority === "preferred" && item.priority === "required") {
+          if (previous.priority === "preferred" && criterion.priority === "required") {
             criteria[criteria.indexOf(previous)] = criterion;
             seen.set(key, criterion);
           }
@@ -89,8 +88,11 @@ export function prepareRequirements(raw: unknown, job: string) {
       ]
     : [];
   if (!criteria.length) warnings.push("No usable candidate requirements were identified.");
+  const groups = groupRequirements(criteria);
   return {
-    criteria,
+    criteria: groups.map((members) => members[0]),
+    sourceCriteria: criteria,
+    groups,
     coverage,
     warnings,
     targetRole: parsed.targetRole && containsTerm(job, parsed.targetRole) ? parsed.targetRole : "",
@@ -114,7 +116,7 @@ export function buildAnalysis(
   );
   // Matches for unknown criteria cannot earn credit; ignore them individually.
   draft.matches = draft.matches.filter((row) =>
-    prepared.criteria.some((criterion) => criterion.id === row.criterionId),
+    prepared.sourceCriteria.some((criterion) => criterion.id === row.criterionId),
   );
   const coverage = prepared.coverage.map((unit) => ({
     ...unit,
@@ -124,7 +126,7 @@ export function buildAnalysis(
         : unit.kind,
   }));
   const contributes = (id: string) =>
-    prepared.criteria.some((criterion) => criterion.jobUnitId === id);
+    prepared.sourceCriteria.some((criterion) => criterion.jobUnitId === id);
   const usableUnits = coverage.filter(
     (unit) => unit.kind === "requirement" && contributes(unit.id),
   ).length;
@@ -133,8 +135,11 @@ export function buildAnalysis(
   ).length;
   const unresolvedUnits = coverage.filter((unit) => unit.kind === "uncertain").length;
   const ratio = usableUnits + unresolvedUnits ? usableUnits / (usableUnits + unresolvedUnits) : 0;
-  const usableCriteria = prepared.criteria.filter(
-    (criterion) => coverage.find((unit) => unit.id === criterion.jobUnitId)?.kind === "requirement",
+  const usableCriteria = prepared.groups.filter((members) =>
+    members.some(
+      (criterion) =>
+        coverage.find((unit) => unit.id === criterion.jobUnitId)?.kind === "requirement",
+    ),
   ).length;
   const sufficient =
     usableCriteria >= MIN_USABLE_CRITERIA &&
@@ -158,7 +163,7 @@ export function buildAnalysis(
     warnings.push(
       "Add a more detailed resume and at least two distinct candidate requirements, with half or more of the relevant job content usable for assessment.",
     );
-  const skills = prepared.criteria.map((criterion) => {
+  const skills = prepared.sourceCriteria.map((criterion) => {
     const rows = draft.matches.filter((row) => row.criterionId === criterion.id);
     const match = rows.length === 1 ? rows[0] : null;
     let status = match?.status ?? "uncertain";
@@ -251,8 +256,28 @@ export function buildAnalysis(
       evidenceWarning: evidenceWarning || match?.explanation || null,
     };
   });
+  const scoredSkills = prepared.groups.map((members) => {
+    const candidates = skills.filter((skill) => members.some((member) => member.id === skill.id));
+    const best = [...candidates].sort(
+      (a, b) =>
+        MATCH_CREDIT[b.status] - MATCH_CREDIT[a.status] ||
+        Number(b.status === "uncertain") - Number(a.status === "uncertain"),
+    )[0];
+    return {
+      ...best,
+      ...members[0],
+      status: best.status,
+      ...(members.length > 1
+        ? { jobUnitIds: [...new Set(members.map((member) => member.jobUnitId))] }
+        : {}),
+      jobQuote: [...new Set(members.map((member) => member.jobQuote))].join("\n"),
+      resumeUnitIds: best.resumeUnitIds,
+      resumeQuote: best.resumeQuote,
+      evidenceWarning: best.evidenceWarning,
+    };
+  });
   const breakdown = Object.entries(CATEGORIES).map(([category, spec]) => {
-    const rows = skills.filter((row) => row.category === category);
+    const rows = scoredSkills.filter((row) => row.category === category);
     const total = rows.reduce((sum, row) => sum + (row.priority === "required" ? 1 : 0.25), 0);
     const earned = rows.reduce(
       (sum, row) => sum + (row.priority === "required" ? 1 : 0.25) * MATCH_CREDIT[row.status],
@@ -268,7 +293,8 @@ export function buildAnalysis(
   const weight = breakdown.reduce((sum, row) => sum + (row.count ? row.weight : 0), 0);
   // Criteria already represented in a category denominator receive zero there
   // when unresolved. Only unrepresented job units need a further coverage factor.
-  const representedUnits = coverage.filter((unit) => contributes(unit.id)).length;
+  // Repeated duties must not dilute the penalty for genuinely unassessed content.
+  const representedUnits = new Set(prepared.criteria.map((criterion) => criterion.jobUnitId)).size;
   const unrepresentedUnresolved = coverage.filter(
     (unit) => unit.kind === "uncertain" && !contributes(unit.id),
   ).length;
@@ -425,7 +451,7 @@ export function buildAnalysis(
         "Best regards,\n[Your name]",
       ].join("\n\n")
     : "";
-  const recommendations = skills.flatMap<{
+  const recommendations = scoredSkills.flatMap<{
     keyword: string;
     kind: "missing" | "evidence" | "wording";
     explanation: string;
@@ -477,9 +503,9 @@ export function buildAnalysis(
     warnings,
     coverage,
     breakdown,
-    skills,
+    skills: scoredSkills,
     recommendations,
-    missingKeywords: skills
+    missingKeywords: scoredSkills
       .filter((row) => row.status === "missing" && !containsTerm(resume, row.keyword))
       .map((row) => row.keyword),
     bulletRewrites,
