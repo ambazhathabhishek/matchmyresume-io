@@ -5,7 +5,7 @@ import { readdir, readFile } from "node:fs/promises";
 import { toJSONAsync } from "seroval";
 import worker from "../.output/server/index.mjs";
 import { holisticInputs as inputs, holisticCompletion } from "../tests/holistic-fixtures.ts";
-import { sampleCatalogue } from "../src/lib/sample-library.ts";
+import { sampleCatalogue, combinationCatalogue } from "../src/lib/sample-library.ts";
 const context = { waitUntil() {}, passThroughOnException() {} };
 const origin = "http://localhost";
 process.env.LOVABLE_API_KEY = "synthetic-test-key";
@@ -66,6 +66,8 @@ try {
   const catalogueResponse = await worker.fetch(new Request(`${origin}/samples`), {}, context);
   assert.equal(catalogueResponse.status, 200);
   const catalogueHtml = await catalogueResponse.text();
+  assert.equal(combinationCatalogue.length, 100);
+  assert.ok(catalogueHtml.includes("100 saved assessments"));
   for (const sample of sampleCatalogue) {
     assert.ok(catalogueHtml.includes(sample.company));
     for (const file of [sample.resumeFile, sample.jobFile]) {
@@ -77,7 +79,7 @@ try {
   }
   assert.equal(upstreamAttempts, beforeSamples);
   console.log(
-    "PASS built worker: ten-sample catalogue renders without AI; all supplied DOCX assets survive production build unchanged",
+    "PASS built worker: 100-combination catalogue renders without AI; all supplied DOCX assets survive production build unchanged",
   );
 
   for (const operation of ["analyse", "extract"]) {

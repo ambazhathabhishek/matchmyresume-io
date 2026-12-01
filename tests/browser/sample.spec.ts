@@ -28,7 +28,7 @@ for (const width of [1440, 390])
       "",
     );
     await page.getByRole("link", { name: "Explore sample analysis" }).click();
-    await expect(page.getByRole("heading", { name: "Ten roles. Ten perspectives." })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Ten resumes. Ten roles." })).toBeVisible();
     await expect(page.getByRole("article")).toHaveCount(10);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
       true,
@@ -77,7 +77,7 @@ for (const width of [1440, 390])
         await page.getByRole("link", { name: "Previous sample", exact: true }).click();
         await expect(page.getByLabel("Synthetic sample analysis")).toContainText(sample.company);
       }
-      await page.getByRole("link", { name: "All ten samples", exact: true }).click();
+      await page.getByRole("link", { name: "Change resume or job", exact: true }).click();
     }
     await page.getByRole("link", { name: "Use your resume", exact: true }).click();
     await expect(page.getByRole("textbox", { name: "Resume", exact: true })).toHaveValue("");
@@ -152,8 +152,12 @@ test("returning from samples retains an existing live assessment without another
   await expect(page.getByRole("heading", { name: "73% provisional alignment" })).toBeVisible();
   await page.getByRole("link", { name: "Edit inputs" }).click();
   await page.getByRole("link", { name: "Explore sample analysis" }).click();
-  await page.getByRole("link", { name: `View ${sampleCatalogue[9].company} assessment` }).click();
-  await expect(page.getByRole("heading", { name: "90% illustrative alignment" })).toBeVisible();
+  await page.getByRole("combobox", { name: "Resume selector" }).selectOption("03-brightvale");
+  await page
+    .getByRole("combobox", { name: "Job-description selector" })
+    .selectOption("02-avenridge");
+  await page.getByRole("link", { name: "View selected assessment", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "64% illustrative alignment" })).toBeVisible();
   await page.goBack();
   await page.goBack();
   await page.goBack();

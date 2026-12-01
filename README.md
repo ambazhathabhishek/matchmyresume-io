@@ -4,7 +4,7 @@ A focused resume/job comparison tool using React 19, TanStack Start and Lovable'
 
 ## Portfolio release
 
-Use the existing Lovable gateway in explicitly enabled **portfolio-demo** mode, with the existing per-instance request protections. The fictional sample library at `/samples` offers ten precomputed, source-linked assessments without AI calls. `/results?sample=true` opens the first matching example. No Redis, new database or external service is required. Production AI is disabled by default. See [Final portfolio-demo release](docs/portfolio-demo-release.md) for the exact server settings, limitations, bounded preview test and merge/publication steps.
+Use the existing Lovable gateway in explicitly enabled **portfolio-demo** mode, with the existing per-instance request protections. The fictional sample library at `/samples` offers all 100 combinations of ten resumes and ten jobs as precomputed, source-linked assessments without AI calls. `/results?sample=true` opens the first matching example. No Redis, new database or external service is required. Production AI is disabled by default. See [Final portfolio-demo release](docs/portfolio-demo-release.md) for the exact server settings, limitations, bounded preview test and merge/publication steps.
 
 ## Development and checks
 
@@ -30,7 +30,7 @@ Configure `LOVABLE_API_KEY` securely in environment settings for local developme
 
 The live workflow restores the original senior-recruiter approach: one AI request evaluates the complete resume against the specific job and supplies the provisional overall score, independent category assessments, source-linked strengths, transferable experience, gaps and writing drafts. No local weighted sum, fixed match credit, keyword percentage or coverage multiplier replaces the AI score. See [Holistic restoration and verification](docs/holistic-restoration.md) for the recovered Git history, exact architecture, mock benchmarks and test limitations.
 
-Local validation checks source references and protected facts rather than grading semantic equivalence. Explicit factual conflicts can withhold the score while retaining usable evidence and writing. Unsupported writing is omitted sentence by sentence where possible. Numbers, ownership, qualifications, employers and negations remain protected; ordinary paraphrasing is allowed. Automated checks are imperfect and generated writing requires review. Scores can vary between AI requests and are neither ATS results nor hiring probabilities. The fictional sample library uses precomputed `holistic-ai-v1` results; it is not live inference. See [Sample library](docs/sample-library.md) for all ten pairs, illustrative scores, original downloads and verification.
+Local validation checks source references and protected facts rather than grading semantic equivalence. Explicit factual conflicts can withhold the score while retaining usable evidence and writing. Unsupported writing is omitted sentence by sentence where possible. Numbers, ownership, qualifications, employers and negations remain protected; ordinary paraphrasing is allowed. Automated checks are imperfect and generated writing requires review. Scores can vary between AI requests and are neither ATS results nor hiring probabilities. The fictional sample library uses precomputed `holistic-ai-v1` results; it is not live inference. See [Sample library](docs/sample-library.md) for all 100 combinations, illustrative scores, original downloads and verification.
 
 ## Privacy and uploads
 

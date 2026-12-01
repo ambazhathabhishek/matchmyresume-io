@@ -22,14 +22,24 @@ import { ProductHeader, ProductFooter } from "@/components/workspace-shell";
 import { useSession } from "@/lib/session-context";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { defaultSampleId, getSample, sampleCatalogue } from "@/lib/sample-library";
+import {
+  defaultSampleId,
+  getCombination,
+  sampleCatalogue,
+  sampleDemonstrationLabel,
+} from "@/lib/sample-library";
 import { SampleDownloads } from "@/components/sample-downloads";
 
 export const Route = createFileRoute("/results")({
-  validateSearch: (search: Record<string, unknown>): { sample?: boolean; scenario?: string } =>
+  validateSearch: (
+    search: Record<string, unknown>,
+  ): { sample?: boolean; scenario?: string; candidate?: string } =>
     search.sample === true || search.sample === "true"
       ? {
           sample: true,
+          ...(typeof search.candidate === "string"
+            ? { candidate: search.candidate.slice(0, 100) }
+            : {}),
           ...(typeof search.scenario === "string"
             ? { scenario: search.scenario.slice(0, 100) }
             : {}),
@@ -55,9 +65,11 @@ export const Route = createFileRoute("/results")({
 
 function Results() {
   const { session, update, clear } = useSession();
-  const { sample, scenario } = Route.useSearch();
-  const selectedSample = sample ? getSample(scenario ?? defaultSampleId) : undefined;
-  const sampleIndex = sampleCatalogue.findIndex((item) => item.id === selectedSample?.id);
+  const { sample, scenario, candidate } = Route.useSearch();
+  const selectedSample = sample
+    ? getCombination(candidate ?? scenario ?? defaultSampleId, scenario ?? defaultSampleId)
+    : undefined;
+  const sampleIndex = sampleCatalogue.findIndex((item) => item.id === selectedSample?.jobId);
   const [reviewedSample, setReviewedSample] = useState<string | undefined>();
   const data = sample ? selectedSample?.analysis : session.analysis;
   const confirmed = sample ? reviewedSample === selectedSample?.id : session.requirementsConfirmed;
@@ -92,7 +104,7 @@ function Results() {
           <h1 className="mt-3">{sample ? "Sample not found" : "No analysis yet"}</h1>
           <p>
             {sample
-              ? "Choose one of the ten matching fictional pairs. No result is available for other combinations."
+              ? "Choose a valid fictional resume and job from the catalogue. Unknown document IDs have no saved assessment."
               : "Start with your resume and a job description. Your alignment review and supported writing suggestions will appear here."}
           </p>
           <Button asChild className="min-h-11">
@@ -142,13 +154,13 @@ function Results() {
       <main className="mm-results mm-container">
         {sample && selectedSample && (
           <aside className="mm-sample-banner mb-5" aria-label="Synthetic sample analysis">
-            <p className="font-medium">Fictional, precomputed sample — not a live AI result</p>
+            <p className="font-medium">{sampleDemonstrationLabel}</p>
             <h2 className="mt-3 text-lg font-medium">
               {selectedSample.company} · {selectedSample.role}
             </h2>
             <p className="mm-panel-description mt-2">
               Fictional candidate: {selectedSample.candidate}. This illustrative score is authored
-              for this matching pair, not a hiring prediction.
+              for this selected resume and role, not a hiring prediction.
             </p>
             <p className="mm-panel-description mt-2">
               This illustrative analysis uses fictional documents. It does not assess your resume,
@@ -156,13 +168,21 @@ function Results() {
               the sample requirements and evidence below at any time.
             </p>
             <nav aria-label="Sample assessments" className="my-4 flex flex-wrap gap-5">
-              <Link to="/samples" className="mm-back-link min-h-11">
-                All ten samples
+              <Link
+                to="/samples"
+                search={{ candidate: selectedSample.resumeId, job: selectedSample.jobId }}
+                className="mm-back-link min-h-11"
+              >
+                Change resume or job
               </Link>
               {sampleIndex > 0 && (
                 <Link
                   to="/results"
-                  search={{ sample: true, scenario: sampleCatalogue[sampleIndex - 1].id }}
+                  search={{
+                    sample: true,
+                    candidate: selectedSample.resumeId,
+                    scenario: sampleCatalogue[sampleIndex - 1].id,
+                  }}
                   className="mm-back-link min-h-11"
                 >
                   Previous sample
@@ -171,7 +191,11 @@ function Results() {
               {sampleIndex < sampleCatalogue.length - 1 && (
                 <Link
                   to="/results"
-                  search={{ sample: true, scenario: sampleCatalogue[sampleIndex + 1].id }}
+                  search={{
+                    sample: true,
+                    candidate: selectedSample.resumeId,
+                    scenario: sampleCatalogue[sampleIndex + 1].id,
+                  }}
                   className="mm-back-link min-h-11"
                 >
                   Next sample
@@ -396,7 +420,7 @@ function Results() {
                     <>
                       <p>
                         {sample
-                          ? "This fictional assessment was authored in advance using the holistic result architecture and supplied matching documents. Overall and category scores are illustrative judgements, not model inference or a deterministic formula. No AI request occurs when viewing it."
+                          ? "This fictional assessment was authored in advance using the holistic result architecture and supplied selected documents. Overall and category scores are illustrative judgements, not model inference or a deterministic formula. No AI request occurs when viewing it."
                           : "The AI acts as a senior recruiter and assesses the complete resume against this specific job, including equivalent terminology, transferable experience, seniority and essential gaps. The overall score and category assessments come from the model; no fixed credit schedule, weighted sum or coverage multiplier replaces its judgement."}
                       </p>
                       <p>
