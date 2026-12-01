@@ -99,6 +99,7 @@ function Results() {
       </div>
     );
 
+  const holistic = data.rubricVersion === "holistic-ai-v1";
   return (
     <div className="mm-page">
       <ProductHeader
@@ -254,8 +255,8 @@ function Results() {
                     />
                   </div>
                   <p className="mm-category-help">
-                    {row.weight}% base weight · {row.count}{" "}
-                    {row.count === 1 ? "criterion" : "criteria"}
+                    {holistic ? row.assessment || "AI assessment" : `${row.weight}% base weight`} ·{" "}
+                    {row.count} {row.count === 1 ? "criterion" : "criteria"}
                   </p>
                 </li>
               ))}
@@ -270,12 +271,18 @@ function Results() {
           >
             <div className="mm-panel-body">
               <p className="mm-panel-description">
-                {data.coverageSummary.usableCriteria} distinct usable requirements ·{" "}
-                {Math.round(data.coverageSummary.ratio * 100)}% of relevant job excerpts usable ·{" "}
-                {data.coverageSummary.unresolvedUnits} unresolved ·{" "}
-                {data.coverageSummary.contextUnits} background excerpts excluded.{" "}
-                {data.coverageSummary.duplicateUnits > 0 &&
-                  `${data.coverageSummary.duplicateUnits} repeated excerpts are not counted twice.`}{" "}
+                {holistic ? (
+                  `${data.skills.length} key conclusions with original source references. The AI evaluates the complete documents; highlighted excerpts are not a coverage formula or an exhaustive eligibility audit. `
+                ) : (
+                  <>
+                    {data.coverageSummary.usableCriteria} distinct usable requirements ·{" "}
+                    {Math.round(data.coverageSummary.ratio * 100)}% of relevant job excerpts usable
+                    · {data.coverageSummary.unresolvedUnits} unresolved ·{" "}
+                    {data.coverageSummary.contextUnits} background excerpts excluded.{" "}
+                    {data.coverageSummary.duplicateUnits > 0 &&
+                      `${data.coverageSummary.duplicateUnits} repeated excerpts are not counted twice.`}{" "}
+                  </>
+                )}
                 Requirement review is optional and does not unlock or change the provisional score.
               </p>
               {data.warnings.length > 0 && (
@@ -299,7 +306,9 @@ function Results() {
                           ? "Candidate requirement"
                           : unit.kind === "context"
                             ? "Background information"
-                            : "Needs clarification"}
+                            : holistic
+                              ? "Not cited in highlights"
+                              : "Needs clarification"}
                       </p>
                       <blockquote>{unit.text}</blockquote>
                     </li>
@@ -331,20 +340,42 @@ function Results() {
                     recruiter decision. AI classification and semantic judgments can vary. Source
                     quotations verify the original text, not perfect factual relevance.
                   </p>
-                  <p>
-                    Rubric {data.rubricVersion}: strong = 1, partial = 0.5, transferable = 0.25,
-                    missing or uncertain = 0. Required criteria weigh 1; preferred criteria 0.25
-                    within each category. Existing category weights are normalized over applicable
-                    criteria. Categories without requirements are not assigned a score.
-                  </p>
-                  <p>
-                    At least two distinct usable requirements, a resume with at least six words, and
-                    at least 50% usable non-background job excerpts are needed. The weighted
-                    estimate is multiplied by usable coverage, so unresolved content reduces the
-                    estimate instead of silently inflating it. Missing and uncertain criteria remain
-                    zero-credit denominator items. Arithmetic is reproducible for the same validated
-                    criteria.
-                  </p>
+                  {holistic ? (
+                    <>
+                      <p>
+                        The AI acts as a senior recruiter and assesses the complete resume against
+                        this specific job, including equivalent terminology, transferable
+                        experience, seniority and essential gaps. The overall score and category
+                        assessments come from the model; no fixed credit schedule, weighted sum or
+                        coverage multiplier replaces its judgement.
+                      </p>
+                      <p>
+                        Local checks validate source references and protected facts. Unverifiable
+                        writing is omitted sentence by sentence where possible; an explicit factual
+                        conflict can withhold the score without discarding usable results. The
+                        estimate can vary between AI requests, is not proof of eligibility, and
+                        requires your review.
+                      </p>
+                    </>
+                  ) : (
+                    <>
+                      <p>
+                        Rubric {data.rubricVersion}: strong = 1, partial = 0.5, transferable = 0.25,
+                        missing or uncertain = 0. Required criteria weigh 1; preferred criteria 0.25
+                        within each category. Existing category weights are normalized over
+                        applicable criteria. Categories without requirements are not assigned a
+                        score.
+                      </p>
+                      <p>
+                        At least two distinct usable requirements, a resume with at least six words,
+                        and at least 50% usable non-background job excerpts are needed. The weighted
+                        estimate is multiplied by usable coverage, so unresolved content reduces the
+                        estimate instead of silently inflating it. Missing and uncertain criteria
+                        remain zero-credit denominator items. Arithmetic is reproducible for the
+                        same validated criteria.
+                      </p>
+                    </>
+                  )}
                 </div>
               </details>
             </div>

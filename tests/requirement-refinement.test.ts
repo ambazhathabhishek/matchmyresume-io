@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { prepareRequirements } from "../src/lib/analysis.ts";
-import { runAnalysis } from "../src/lib/ai-workflow.ts";
+import { runAnalysis } from "./legacy-workflow.ts";
 import { semanticRelation, sourceUnits } from "../src/lib/evidence.ts";
 import { compactCompletion } from "./fixtures.ts";
 import {

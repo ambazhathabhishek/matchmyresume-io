@@ -8,7 +8,7 @@ import {
 import { buildAnalysis } from "../src/lib/analysis.ts";
 import { semanticRelation, sourceUnits } from "../src/lib/evidence.ts";
 import { CATEGORIES } from "../src/lib/analysis-schema.ts";
-import { runAnalysis } from "../src/lib/ai-workflow.ts";
+import { runAnalysis } from "./legacy-workflow.ts";
 import { compactCompletion } from "./fixtures.ts";
 
 for (const kind of calibrationCases)

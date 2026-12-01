@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { readdir, readFile } from "node:fs/promises";
 import { toJSONAsync } from "seroval";
 import worker from "../.output/server/index.mjs";
-import { inputs, requirements, draft, compactCompletion } from "../tests/fixtures.ts";
+import { holisticInputs as inputs, holisticCompletion } from "../tests/holistic-fixtures.ts";
 const context = { waitUntil() {}, passThroughOnException() {} };
 const origin = "http://localhost";
 process.env.LOVABLE_API_KEY = "synthetic-test-key";
@@ -27,12 +27,10 @@ globalThis.fetch = async (url, options) => {
   if (upstreamMode !== "rate") {
     const body = JSON.parse(String(options?.body));
     assert.equal(body.response_format, undefined);
-    let output = compactCompletion(requirements, draft);
-    if (upstreamMode === "success") output.matches[0][2] = ["r2", "r999", "r2", "r1"];
-    if (upstreamMode === "evidence-error") {
-      output = compactCompletion(requirements, draft);
-      output.requirements[0][1] = "Invented skill";
-    }
+    const output = structuredClone(holisticCompletion);
+    if (upstreamMode === "success") output.skills[0].resumeUnitIds = ["r2", "r999", "r2", "r1"];
+    if (upstreamMode === "evidence-error") output.skills[0].resumeUnitIds = ["r999"];
+    if (upstreamMode === "invalid-score") output.matchScore = 101;
     return Response.json({
       id: "synthetic",
       object: "chat.completion",
@@ -136,13 +134,13 @@ try {
       const beforeSuccess = upstreamAttempts;
       upstreamMode = "success";
       const success = await invoke();
-      assert.ok(success.includes("alignment-v3"));
+      assert.ok(success.includes("holistic-ai-v1"));
       assert.ok(success.includes("Supported API testing."));
       assert.equal(upstreamAttempts, beforeSuccess + 1);
       for (const [mode, code] of [
         ["request-error", "AI_REQUEST_REJECTED"],
         ["bad-json", "AI_INVALID_JSON"],
-        ["evidence-error", "AI_INVALID_EVIDENCE"],
+        ["invalid-score", "AI_INVALID_OUTPUT"],
       ]) {
         upstreamMode = mode;
         const beforeFailure = upstreamAttempts;
@@ -151,6 +149,11 @@ try {
         assert.ok(!failure.includes(privateSentinel));
         assert.equal(upstreamAttempts, beforeFailure + 1);
       }
+      upstreamMode = "evidence-error";
+      const protectedResult = await invoke();
+      assert.ok(protectedResult.includes("The AI score was withheld"));
+      assert.ok(protectedResult.includes("Supported API testing."));
+      assert.ok(!protectedResult.includes("r999"));
       upstreamMode = "rate";
       assert.ok(
         failureRecords.some(
@@ -162,13 +165,15 @@ try {
       );
       assert.ok(
         failureRecords.some(
-          (row) => row.stage === "analysis-validation" && row.code === "AI_INVALID_EVIDENCE",
+          (row) =>
+            row.code === "AI_OUTPUT_VALIDATION" && row.validationPaths.includes("matchScore"),
         ),
       );
       assert.ok(
         failureRecords.some(
           (row) =>
-            row.code === "AI_OUTPUT_VALIDATION" && row.validationPaths.includes("matches.0.2"),
+            row.code === "AI_OUTPUT_VALIDATION" &&
+            row.validationPaths.includes("skills.0.resumeUnitIds"),
         ),
       );
       assert.ok(!JSON.stringify(failureRecords).includes(privateSentinel));
@@ -187,7 +192,7 @@ try {
           ),
         );
       console.log(
-        "PASS built worker: single-request analysis succeeds; request/JSON/evidence errors are distinct, sanitized and never retried",
+        "PASS built worker: holistic analysis succeeds; request/JSON/score errors are safe; factual conflicts withhold the score while retaining usable writing",
       );
     }
 

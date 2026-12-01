@@ -4,7 +4,7 @@ import { generateAnalysisStage } from "../src/lib/analysis-generation.server.ts"
 import { runAnalysis } from "../src/lib/ai-workflow.ts";
 import { createLovableAiGatewayProvider } from "../src/lib/ai-gateway.server.ts";
 import { configuredAiModel, publicAiError } from "../src/lib/ai-policy.server.ts";
-import { CATEGORIES } from "../src/lib/analysis-schema.ts";
+import { HolisticCompletionSchema } from "../src/lib/holistic-analysis.ts";
 import { sourceUnits } from "../src/lib/evidence.ts";
 import { writingRisk } from "../src/lib/writing.ts";
 import { inputs } from "./fixtures.ts";
@@ -16,6 +16,7 @@ test(
   },
   async () => {
     let calls = 0;
+    let suppliedScore: number | null = null;
     let activeStage = "initialization";
     const model = createLovableAiGatewayProvider(process.env.LOVABLE_API_KEY!)(
       configuredAiModel(process.env),
@@ -25,7 +26,7 @@ test(
       const result = await runAnalysis(inputs, async (stage, schema, system, data, normalize) => {
         activeStage = stage;
         assert.ok(++calls <= 1);
-        return await generateAnalysisStage({
+        const completion = await generateAnalysisStage({
           model,
           schema,
           normalize,
@@ -34,6 +35,8 @@ test(
 
           signal,
         });
+        suppliedScore = HolisticCompletionSchema.parse(completion).matchScore;
+        return completion;
       });
       assert.equal(calls, 1);
       assert.ok(result.skills.length >= 2, "Expected both synthetic job requirements");
@@ -44,29 +47,11 @@ test(
       );
       assert.ok(result.bulletRewrites.length > 0, "Expected a supported useful rewrite");
       assert.ok(result.coverLetter.length > 0, "Expected a supported tailored letter");
-      assert.notEqual(result.matchScore, null, "Expected a score for complete synthetic coverage");
-      let weightedScore = 0,
-        activeWeight = 0;
-      for (const [category, config] of Object.entries(CATEGORIES)) {
-        const criteria = result.skills.filter((row) => row.category === category);
-        if (!criteria.length) continue;
-        const possible = criteria.reduce(
-          (sum, row) => sum + (row.priority === "required" ? 4 : 1),
-          0,
-        );
-        const earned = criteria.reduce(
-          (sum, row) =>
-            sum +
-            (row.priority === "required" ? 4 : 1) *
-              { strong: 1, partial: 0.5, transferable: 0.25, missing: 0, uncertain: 0 }[row.status],
-          0,
-        );
-        weightedScore += (earned / possible) * config.weight;
-        activeWeight += config.weight;
-      }
+      assert.notEqual(result.matchScore, null, "Expected the AI to supply a source-grounded score");
       assert.equal(
         result.matchScore,
-        Math.round(((100 * weightedScore) / activeWeight) * result.coverageSummary.ratio),
+        suppliedScore,
+        "AI score must survive factual validation without deterministic recalculation",
       );
       const resumeUnits = sourceUnits(inputs.resume, "r");
       const jobUnits = sourceUnits(inputs.job, "j");
@@ -74,10 +59,11 @@ test(
       for (const unit of result.coverage)
         assert.equal(inputs.job.slice(unit.start, unit.end), unit.text);
       for (const criterion of result.skills) {
-        assert.ok(
-          jobUnits.some(
-            (unit) => unit.id === criterion.jobUnitId && unit.text === criterion.jobQuote,
-          ),
+        assert.equal(
+          criterion.jobQuote,
+          criterion.jobUnitIds
+            .map((id) => jobUnits.find((unit) => unit.id === id)?.text)
+            .join("\n"),
         );
         if (criterion.resumeQuote)
           assert.equal(

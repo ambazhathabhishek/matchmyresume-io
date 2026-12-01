@@ -4,7 +4,7 @@ Current model/output revision: see [Final model release](model-release.md). Set 
 server-only `AI_ANALYSIS_MODEL=openai/chat-latest`; uploads retain their existing
 Gemini configuration. This supersedes earlier analysis-model and token-cap details below.
 
-For the current provisional scoring, semantic evidence and item-level writing behavior, see [Functional results](functional-results.md). Review is optional and no longer gates numeric estimates.
+For current live scoring and writing, see [Holistic restoration](holistic-restoration.md). The AI supplies the overall and category scores; the earlier deterministic scoring guidance is historical. Review is optional.
 
 This mode is for roughly five or six occasional personal demonstrations using the
 existing Lovable gateway and hosting. It deliberately uses the existing in-memory

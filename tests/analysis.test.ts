@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { buildAnalysis, prepareRequirements, containsTerm } from "../src/lib/analysis.ts";
 import { sourceUnits } from "../src/lib/evidence.ts";
-import { runAnalysis } from "../src/lib/ai-workflow.ts";
+import { runAnalysis } from "./legacy-workflow.ts";
 import { inputs, requirements, draft, review, compactCompletion } from "./fixtures.ts";
 const copy = <T>(value: T): T => structuredClone(value);
 

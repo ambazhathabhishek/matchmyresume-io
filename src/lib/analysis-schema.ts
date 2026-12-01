@@ -103,7 +103,7 @@ export const CriterionSchema = RequirementSchema.extend({
 });
 export type Criterion = z.infer<typeof CriterionSchema>;
 export const AnalysisSchema = z.object({
-  rubricVersion: z.literal(RUBRIC_VERSION),
+  rubricVersion: z.enum([RUBRIC_VERSION, "holistic-ai-v1"]),
   matchScore: z.number().int().min(0).max(100).nullable(),
   coverageSummary: z.object({
     usableUnits: z.number().int(),
@@ -127,6 +127,7 @@ export const AnalysisSchema = z.object({
         weight: z.number(),
         score: z.number().nullable(),
         count: z.number(),
+        assessment: z.string().max(400).optional(),
       }),
     )
     .length(5),

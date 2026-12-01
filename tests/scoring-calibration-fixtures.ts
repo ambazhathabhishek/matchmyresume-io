@@ -1,4 +1,4 @@
-import { runAnalysis } from "../src/lib/ai-workflow.ts";
+import { runAnalysis } from "./legacy-workflow.ts";
 import { compactCompletion } from "./fixtures.ts";
 import type { CategorySchema, Draft, RequirementOutput } from "../src/lib/analysis-schema.ts";
 import type { z } from "zod";

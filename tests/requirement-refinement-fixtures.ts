@@ -1,4 +1,4 @@
-import { runAnalysis } from "../src/lib/ai-workflow.ts";
+import { runAnalysis } from "./legacy-workflow.ts";
 import { prepareRequirements } from "../src/lib/analysis.ts";
 import { sourceUnits } from "../src/lib/evidence.ts";
 import { compactCompletion } from "./fixtures.ts";

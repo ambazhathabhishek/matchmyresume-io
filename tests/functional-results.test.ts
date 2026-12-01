@@ -273,7 +273,7 @@ test("paraphrasing cannot change spelled metrics or numeric units", () => {
 });
 
 test("single-request pipeline returns strong, partial and weak results with local factual safeguards", async () => {
-  const { runAnalysis } = await import("../src/lib/ai-workflow.ts");
+  const { runAnalysis } = await import("./legacy-workflow.ts");
   const scores: number[] = [];
   for (const kind of ["strong", "partial", "weak"] as const) {
     const scenario = marketingScenario(kind);
