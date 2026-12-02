@@ -1,5 +1,2 @@
-// Browser captures and the public, explicitly labelled sample use the same synthetic data.
-export {
-  sampleInputs as visualInputs,
-  sampleAnalysis as visualAnalysis,
-} from "../src/lib/sample-analysis.ts";
+// Historical synthetic data for existing live-results visual regression tests.
+export { sampleInputs as visualInputs, sampleAnalysis as visualAnalysis } from "./legacy-sample.ts";
